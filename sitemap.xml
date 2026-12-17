@@ -1,10 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://jothiz.com/</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://jothiz.com/images/jothiz-30kg-promo.jpg</image:loc>
+      <image:title>JOTHIZ Kavundapadi Country Sugar 30 kg Special Price</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://jothiz.com/images/jothiz-30kg-sack.jpg</image:loc>
+      <image:title>JOTHIZ 30 kg Country Sugar Branded Sack</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://jothiz.com/images/jothiz-pouches-1.jpg</image:loc>
+      <image:title>Kavundapadi Country Sugar Sealed Pouches</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://jothiz.com/images/vadalur-vallalar.jpg</image:loc>
+      <image:title>Vadalur Vallalar - Saint Ramalinga Adigalar</image:title>
+    </image:image>
   </url>
 </urlset>
 

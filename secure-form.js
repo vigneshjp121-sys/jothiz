@@ -99,6 +99,8 @@
 
         if (response.ok) {
           localStorage.setItem("lastSubmitTime", Date.now().toString());
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({ event: "form_submit", form_id: "enquiryForm" });
           form.reset();
           successMsg.style.display = "block";
         } else {
