@@ -3,7 +3,7 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://jothiz.com/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
@@ -15,13 +15,51 @@
       <image:title>JOTHIZ 30 kg Country Sugar Branded Sack</image:title>
     </image:image>
     <image:image>
+      <image:loc>https://jothiz.com/images/jothiz-50kg-sack.jpg</image:loc>
+      <image:title>JOTHIZ 50 kg Country Sugar Farm Sack</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://jothiz.com/images/jothiz-100kg-sack.jpg</image:loc>
+      <image:title>JOTHIZ 100 kg Country Sugar Mega Pack (2 x 50 kg)</image:title>
+    </image:image>
+    <image:image>
       <image:loc>https://jothiz.com/images/jothiz-pouches-1.jpg</image:loc>
       <image:title>Kavundapadi Country Sugar Sealed Pouches</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://jothiz.com/images/jothiz-pouches-2.jpg</image:loc>
+      <image:title>Kavundapadi Country Sugar 1 kg Pack (Minimum 5 kg Order)</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://jothiz.com/images/jothiz-pouches-3.jpg</image:loc>
+      <image:title>Kavundapadi Country Sugar 20 kg Commercial Pack</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://jothiz.com/images/jothiz-pouches-4.jpg</image:loc>
+      <image:title>100% Unadulterated Kavundapadi Country Sugar</image:title>
     </image:image>
     <image:image>
       <image:loc>https://jothiz.com/images/vadalur-vallalar.jpg</image:loc>
       <image:title>Vadalur Vallalar - Saint Ramalinga Adigalar</image:title>
     </image:image>
+  </url>
+  <url>
+    <loc>https://jothiz.com/wholesale.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://jothiz.com/about.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://jothiz.com/contact.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>
 

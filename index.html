@@ -214,20 +214,30 @@
 
   <nav>
     <div class="nav-container">
-      <a href="#" class="logo-container">
+      <a href="index.html" class="logo-container">
         <img src="jothiz_logo.png" alt="JOTHIZ Logo - Kavundapadi Country Sugar" class="logo-img">
         <span class="logo-text">JOTHIZ</span>
       </a>
-      <div class="cart-icon-wrapper" onclick="toggleCart()">
-        <svg class="cart-svg" viewBox="0 0 24 24">
-          <path
-            d="M17,18C15.89,18 15,18.89 15,20A2,2 0 0,0 17,22A2,2 0 0,0 19,20C19,18.89 18.11,18 17,18M7,18C5.89,18 5,18.89 5,20A2,2 0 0,0 7,22A2,2 0 0,0 9,20C9,18.89 8.11,18 7,18M7.2,14.63L7.17,14.75C7.17,14.89 7.29,15 7.42,15H19V17H7C5.89,17 5,16.1 5,15C5,14.65 5.09,14.32 5.24,14.04L6.6,11.59L3,3H1V1H4.27L5.21,3H20C20.55,3 21,3.45 21,4C21,4.17 20.96,4.33 20.9,4.48L17.3,11C16.94,11.62 16.28,12 15.54,12H8.1L7.2,13.63L7.2,14.63Z" />
-        </svg>
-        <div class="cart-badge" id="cartBadge">0</div>
+      <div class="nav-links" aria-label="Primary Navigation">
+        <a href="index.html" class="nav-link active" data-ta="முகப்பு" data-en="Home">முகப்பு</a>
+        <a href="#productsGrid" class="nav-link" data-ta="தயாரிப்புகள்" data-en="Products">தயாரிப்புகள்</a>
+        <a href="wholesale.html" class="nav-link" data-ta="மொத்த விற்பனை" data-en="Wholesale">மொத்த விற்பனை</a>
+        <a href="about.html" class="nav-link" data-ta="எங்களைப் பற்றி" data-en="About Us">எங்களைப் பற்றி</a>
+        <a href="contact.html" class="nav-link" data-ta="தொடர்பு" data-en="Contact">தொடர்பு</a>
+        <button type="button" class="nav-link" onclick="openTrackOrderModal()" data-ta="ஆர்டர் நிலை" data-en="Track Order">ஆர்டர் நிலை</button>
       </div>
-      <div class="lang-toggle">
-        <button class="lang-btn active" onclick="setLang('ta')">TA</button>
-        <button class="lang-btn" onclick="setLang('en')">EN</button>
+      <div class="nav-actions">
+        <div class="cart-icon-wrapper" onclick="toggleCart()">
+          <svg class="cart-svg" viewBox="0 0 24 24">
+            <path
+              d="M17,18C15.89,18 15,18.89 15,20A2,2 0 0,0 17,22A2,2 0 0,0 19,20C19,18.89 18.11,18 17,18M7,18C5.89,18 5,18.89 5,20A2,2 0 0,0 7,22A2,2 0 0,0 9,20C9,18.89 8.11,18 7,18M7.2,14.63L7.17,14.75C7.17,14.89 7.29,15 7.42,15H19V17H7C5.89,17 5,16.1 5,15C5,14.65 5.09,14.32 5.24,14.04L6.6,11.59L3,3H1V1H4.27L5.21,3H20C20.55,3 21,3.45 21,4C21,4.17 20.96,4.33 20.9,4.48L17.3,11C16.94,11.62 16.28,12 15.54,12H8.1L7.2,13.63L7.2,14.63Z" />
+          </svg>
+          <div class="cart-badge" id="cartBadge">0</div>
+        </div>
+        <div class="lang-toggle">
+          <button class="lang-btn active" onclick="setLang('ta')">TA</button>
+          <button class="lang-btn" onclick="setLang('en')">EN</button>
+        </div>
       </div>
     </div>
   </nav>
@@ -416,13 +426,11 @@
             </li>
             <li style="display: flex; gap: 8px; margin-bottom: 10px;">
               <span style="color: #2e7d32; font-weight: 800;">✓</span>
-              <span data-ta="இயற்கை இரும்பு & சுண்ணாம்புச்சத்து: Iron, Calcium, Magnesium, Phosphorus நிறைந்திருப்பதால் ரத்த விருத்திக்கும் எலும்பு பலத்திற்கும் சிறந்தது." data-en="Rich in Natural Minerals: Naturally retains Iron, Calcium, Magnesium & Phosphorus for daily vitality."><strong>இயற்கை இரும்பு & சுண்ணாம்புச்சத்து:</strong> Iron, Calcium, Magnesium, Phosphorus
-                நிறைந்திருப்பதால் ரத்த விருத்திக்கும் எலும்பு பலத்திற்கும் சிறந்தது.</span>
+              <span data-ta="இயற்கை கனிமச்சத்துக்கள்: சுத்திகரிக்கப்படாத நாட்டுச் சர்க்கரையில் இயற்கையான கரும்பு சுவையும், பாரம்பரிய கனிமங்களும் தக்கவைக்கப்படுகின்றன." data-en="Unrefined Natural Cane Minerals: Retains authentic sugarcane molasses aroma and traditional mineral content."><strong>இயற்கை கனிமச்சத்துக்கள்:</strong> சுத்திகரிக்கப்படாத நாட்டுச் சர்க்கரையில் இயற்கையான கரும்பு சுவையும், பாரம்பரிய கனிமங்களும் தக்கவைக்கப்படுகின்றன.</span>
             </li>
             <li style="display: flex; gap: 8px; margin-bottom: 10px;">
               <span style="color: #2e7d32; font-weight: 800;">✓</span>
-              <span data-ta="செரிமானத்தை சீராக்கும்: உணவுக்கு பின் உடலுக்கு குளிர்ச்சியையும், பித்தத்தை தணித்து அஜீரணத்தை போக்கும் தன்மையும் கொண்டது." data-en="Supports Easy Digestion: Gentle on the stomach and naturally balances body heat after meals."><strong>செரிமானத்தை சீராக்கும்:</strong> உணவுக்கு பின் உடலுக்கு குளிர்ச்சியையும், பித்தத்தை தணித்து
-                அஜீரணத்தை போக்கும் தன்மையும் கொண்டது.</span>
+              <span data-ta="பாரம்பரிய சமையல் தரம்: உணவுக்கு பின் இனிப்புகள், பானங்கள் மற்றும் தினசரி சமையலில் மென்மையான இயற்கை சுவை தரும்." data-en="Traditional Culinary Quality: Gentle, authentic sweetness ideal for everyday beverages and festive cooking."><strong>பாரம்பரிய சமையல் தரம்:</strong> உணவுக்கு பின் இனிப்புகள், பானங்கள் மற்றும் தினசரி சமையலில் மென்மையான இயற்கை சுவை தரும்.</span>
             </li>
             <li style="display: flex; gap: 8px; margin-bottom: 10px;">
               <span style="color: #2e7d32; font-weight: 800;">✓</span>
@@ -448,10 +456,9 @@
         <div style="display: flex; align-items: flex-start; gap: 10px;">
           <span style="font-size: 24px;">🥛</span>
           <div>
-            <strong style="color: var(--primary); font-size: 13px; display: block; margin-bottom: 2px;" data-ta="குழந்தைகளின் பால் & கஞ்சி" data-en="Kids' Milk & Health Mix">குழந்தைகளின்
+            <strong style="color: var(--primary); font-size: 13px; display: block; margin-bottom: 2px;" data-ta="குழந்தைகளின் பால் & கஞ்சி" data-en="Daily Milk & Porridge">குழந்தைகளின்
               பால் & கஞ்சி</strong>
-            <span style="font-size: 11px; color: var(--text-light); line-height: 1.4;" data-ta="இயற்கை இரும்புச்சத்து நிறைந்திருப்பதால் வளரும் குழந்தைகளுக்கு ரத்த சோகை வராமல் தடுக்கும்." data-en="Naturally iron-rich nutrition suitable for growing children's daily milk & porridge.">இயற்கை இரும்புச்சத்து
-              நிறைந்திருப்பதால் வளரும் குழந்தைகளுக்கு ரத்த சோகை வராமல் தடுக்கும்.</span>
+            <span style="font-size: 11px; color: var(--text-light); line-height: 1.4;" data-ta="வெள்ளை சர்க்கரைக்கு மாற்றாக பால் மற்றும் கஞ்சியில் சுவை சேர்க்க ஏற்ற சுத்தமான இயற்கை இனிப்பு." data-en="A pure, unbleached traditional sweetener for warm milk, porridge, and home recipes.">வெள்ளை சர்க்கரைக்கு மாற்றாக பால் மற்றும் கஞ்சியில் சுவை சேர்க்க ஏற்ற சுத்தமான இயற்கை இனிப்பு.</span>
           </div>
         </div>
         <div style="display: flex; align-items: flex-start; gap: 10px;">
@@ -477,6 +484,38 @@
       </p>
     </div>
 
+    <!-- Quick Price-Per-Kg Tier Strip -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; max-width: 1050px; margin: 0 auto 26px;">
+      <button type="button" onclick="openQuickOrder(6)" style="background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; cursor: pointer; text-align: center; box-shadow: var(--shadow-sm);">
+        <div style="font-size: 12px; font-weight: 700; color: var(--primary);" data-ta="5 kg Min (1kg×5)" data-en="5 kg Min (1kg×5)">5 kg Min (1kg×5)</div>
+        <div style="font-size: 14px; font-weight: 800; color: #1b5e20;">₹75 / kg <span style="font-size: 11px; font-weight: 600; color: var(--text-light);">(₹375)</span></div>
+      </button>
+      <button type="button" onclick="openQuickOrder(1)" style="background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; cursor: pointer; text-align: center; box-shadow: var(--shadow-sm);">
+        <div style="font-size: 12px; font-weight: 700; color: var(--primary);" data-ta="10 kg / 20 kg பேக்" data-en="10 kg / 20 kg Pack">10 kg / 20 kg பேக்</div>
+        <div style="font-size: 14px; font-weight: 800; color: #1b5e20;">₹70 / kg <span style="font-size: 11px; font-weight: 600; color: var(--text-light);">(₹700+)</span></div>
+      </button>
+      <button type="button" onclick="openQuickOrder(5)" style="background: #fffdf5; border: 1.5px solid var(--accent); border-radius: 12px; padding: 10px 12px; cursor: pointer; text-align: center; box-shadow: var(--shadow-sm);">
+        <div style="font-size: 12px; font-weight: 700; color: var(--primary);" data-ta="30 kg சிறப்பு மூட்டை" data-en="30 kg Special Sack">30 kg சிறப்பு மூட்டை</div>
+        <div style="font-size: 14px; font-weight: 800; color: #b71c1c;">₹65 / kg <span style="font-size: 11px; font-weight: 700; color: var(--primary-dark);">(₹1,950)</span></div>
+      </button>
+      <button type="button" onclick="openQuickOrder(3)" style="background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; cursor: pointer; text-align: center; box-shadow: var(--shadow-sm);">
+        <div style="font-size: 12px; font-weight: 700; color: var(--primary);" data-ta="50 kg பண்ணை மூட்டை" data-en="50 kg Farm Sack">50 kg பண்ணை மூட்டை</div>
+        <div style="font-size: 14px; font-weight: 800; color: #1b5e20;">₹63 / kg <span style="font-size: 11px; font-weight: 600; color: var(--text-light);">(₹3,150)</span></div>
+      </button>
+      <button type="button" onclick="openQuickOrder(4)" style="background: #f2f9f4; border: 1.5px solid #81c784; border-radius: 12px; padding: 10px 12px; cursor: pointer; text-align: center; box-shadow: var(--shadow-sm);">
+        <div style="font-size: 12px; font-weight: 700; color: var(--primary);" data-ta="100 kg (2×50kg)" data-en="100 kg (2×50kg)">100 kg (2×50kg)</div>
+        <div style="font-size: 14px; font-weight: 800; color: #1b5e20;">₹62 / kg <span style="font-size: 11px; font-weight: 600; color: var(--text-light);">(₹6,200)</span></div>
+      </button>
+    </div>
+
+    <div class="product-search-wrap reveal">
+      <span class="product-search-icon">🔍</span>
+      <input type="search" id="productSearchInput" class="product-search-input"
+        placeholder="எடை அல்லது பேக் தேடவும் (e.g. 5 kg, 30 kg, 50 kg, tea shop)..."
+        oninput="setProductSearch(this.value)" aria-label="Search country sugar packs">
+      <button type="button" id="productSearchClear" class="product-search-clear" onclick="clearProductSearch()" aria-label="Clear search">&times;</button>
+    </div>
+
     <div class="filter-bar reveal">
       <button class="filter-btn active" data-filter="all" onclick="setFilter('all')" id="filterAll">அனைத்து மொத்த பேக்குகளும் (All)</button>
       <button class="filter-btn" data-filter="shop" onclick="setFilter('shop')" id="filterGI">☕ குடும்பம் & டீக்கடை (5kg, 10kg, 20kg)</button>
@@ -486,6 +525,41 @@
 
     <div class="products-grid" id="productsGrid">
       <!-- Products injected by JS -->
+    </div>
+  </section>
+
+  <!-- --- Traditional Production Process --- -->
+  <section class="process-section reveal" id="productionProcess">
+    <div class="section-title">
+      <h2 data-ta="பாரம்பரிய தயாரிப்பு முறை (Traditional Production Process)" data-en="Traditional Production Process">பாரம்பரிய தயாரிப்பு முறை (Traditional Production Process)</h2>
+      <p data-ta="கவுந்தப்பாடி கரும்பு வயலில் இருந்து உங்கள் கைக்கு வரும் வரை 5 சுத்தமான நிலைகள்" data-en="5 authentic, chemical-free steps from Kavundapadi cane fields to your doorstep">கவுந்தப்பாடி கரும்பு வயலில் இருந்து உங்கள் கைக்கு வரும் வரை 5 சுத்தமான நிலைகள்</p>
+    </div>
+    <div class="process-grid">
+      <div class="process-step-card">
+        <div class="process-step-num">1</div>
+        <div class="process-step-title" data-ta="🌾 புதிய கரும்பு அறுவடை" data-en="🌾 Fresh Cane Harvest">🌾 புதிய கரும்பு அறுவடை</div>
+        <div class="process-step-desc" data-ta="கவுந்தப்பாடி சுற்றுவட்டாரப் பண்ணைகளில் விளைந்த சத்துமிக்க கரும்புகள் தேர்ந்தெடுக்கப்படுகின்றன." data-en="Mature sugarcane is freshly harvested from Kavundapadi farms in Erode district.">கவுந்தப்பாடி சுற்றுவட்டாரப் பண்ணைகளில் விளைந்த சத்துமிக்க கரும்புகள் தேர்ந்தெடுக்கப்படுகின்றன.</div>
+      </div>
+      <div class="process-step-card">
+        <div class="process-step-num">2</div>
+        <div class="process-step-title" data-ta="🧃 இயற்கை சாறு பிழிதல்" data-en="🧃 Pure Juice Extraction">🧃 இயற்கை சாறு பிழிதல்</div>
+        <div class="process-step-desc" data-ta="சுத்தமான முறையில் புதிய கரும்புச் சாறு பிழியப்பட்டு இயற்கையாக வடிகட்டப்படுகிறது." data-en="Fresh juice is crushed and naturally filtered without synthetic clarifiers.">சுத்தமான முறையில் புதிய கரும்புச் சாறு பிழியப்பட்டு இயற்கையாக வடிகட்டப்படுகிறது.</div>
+      </div>
+      <div class="process-step-card">
+        <div class="process-step-num">3</div>
+        <div class="process-step-title" data-ta="🔥 மரத்தூள் கொப்பரை காய்ச்சல்" data-en="🔥 Sulfur-Free Pan Boiling">🔥 மரத்தூள் கொப்பரை காய்ச்சல்</div>
+        <div class="process-step-desc" data-ta="சல்பர் அல்லது ரசாயன வெளுப்பான் இல்லாமல் பாரம்பரிய கொப்பரையில் பக்குவமாக காய்ச்சப்படுகிறது." data-en="Slow-boiled in traditional wide pans with zero sulfur dioxide or bleaching chemicals.">சல்பர் அல்லது ரசாயன வெளுப்பான் இல்லாமல் பாரம்பரிய கொப்பரையில் பக்குவமாக காய்ச்சப்படுகிறது.</div>
+      </div>
+      <div class="process-step-card">
+        <div class="process-step-num">4</div>
+        <div class="process-step-title" data-ta="🍯 உலர்த்துதல் & பொடியாக்கல்" data-en="🍯 Natural Cooling & Sieving">🍯 உலர்த்துதல் & பொடியாக்கல்</div>
+        <div class="process-step-desc" data-ta="தங்க நிறப் பாகு ஆறவைக்கப்பட்டு, நன்கு சலித்து மென்மையான நாட்டுச் சர்க்கரையாக தயாராகிறது." data-en="Cooled naturally on clean beds, hand-broken, and fine-sieved into golden granular sugar.">தங்க நிறப் பாகு ஆறவைக்கப்பட்டு, நன்கு சலித்து மென்மையான நாட்டுச் சர்க்கரையாக தயாராகிறது.</div>
+      </div>
+      <div class="process-step-card">
+        <div class="process-step-num">5</div>
+        <div class="process-step-title" data-ta="📦 எடை & பாதுகாப்பான பேக்கிங்" data-en="📦 Digital Weighing & Packing">📦 எடை & பாதுகாப்பான பேக்கிங்</div>
+        <div class="process-step-desc" data-ta="துல்லியமாக எடையிடப்பட்டு 1kg பவுச் முதல் 30kg/50kg சாக்கு மூட்டைகளில் சீல் செய்யப்படுகிறது." data-en="Digitally weighed and sealed in food-grade pouches and moisture-lined woven sacks.">துல்லியமாக எடையிடப்பட்டு 1kg பவுச் முதல் 30kg/50kg சாக்கு மூட்டைகளில் சீல் செய்யப்படுகிறது.</div>
+      </div>
     </div>
   </section>
 
@@ -714,12 +788,30 @@
 
         <div class="form-group">
           <label class="form-label" id="labelPhone">தொடர்பு எண் (Contact Number)</label>
-          <input type="tel" id="custPhone" placeholder="மொபைல் எண்" required>
+          <input type="tel" id="custPhone" inputmode="numeric" maxlength="10" placeholder="10 இலக்க மொபைல் எண் (e.g. 9876543210)" required>
         </div>
 
         <div class="form-group">
           <label class="form-label" id="labelAddress">முகவரி (Delivery Address)</label>
           <textarea id="custAddress" rows="2" placeholder="முகவரி" required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" data-ta="பின்கோடு & டெலிவரி கணிப்பான் (PIN Code Estimator)" data-en="PIN Code Delivery Estimator">பின்கோடு & டெலிவரி கணிப்பான் (PIN Code Estimator)</label>
+          <div class="pincode-row">
+            <input type="text" id="custPincode" inputmode="numeric" maxlength="6" placeholder="6-digit PIN (e.g. 638455)">
+            <button type="button" class="pincode-btn" onclick="estimateDeliveryByPin()" data-ta="சரிபார்க்க" data-en="Check">சரிபார்க்க</button>
+          </div>
+          <div id="pincodeResult" class="pincode-result"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" id="labelDeliveryMode" data-ta="டெலிவரி முறை (Delivery Method)" data-en="Delivery Method">டெலிவரி முறை (Delivery Method)</label>
+          <select id="custDeliveryMode" style="width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--border); font-family: inherit; font-size: 13.5px; background: #fff; color: var(--text);">
+            <option value="Within 10 km Direct Delivery (Delivery Charge Extra)" data-ta="🚚 10 கி.மீ சுற்றளவிற்குள் நேரடி டெலிவரி (டெலிவரி கட்டணம் தனி)" data-en="🚚 Within 10 km Direct Delivery (Paid Delivery Charge)">🚚 10 கி.மீ சுற்றளவிற்குள் நேரடி டெலிவரி (டெலிவரி கட்டணம் தனி)</option>
+            <option value="Outstation: India Post / Lorry Parcel" selected data-ta="📦 வெளியூர்: India Post / லாரி பார்சல் (போக்குவரத்து கட்டணம் தனி)" data-en="📦 Outstation: India Post / Lorry Parcel (Freight Extra)">📦 வெளியூர்: India Post / லாரி பார்சல் (போக்குவரத்து கட்டணம் தனி)</option>
+            <option value="Direct Farm Pick-up (Bommanpatti, Kavindapadi)" data-ta="🏡 நேரடி பண்ணை கொள்முதல் (1A அண்ணமார் கோயில் தெரு, பொம்மன்பட்டி)" data-en="🏡 Direct Farm Pick-up (1A Annamar Koil St, Bommanpatti)">🏡 நேரடி பண்ணை கொள்முதல் (1A அண்ணமார் கோயில் தெரு, பொம்மன்பட்டி)</option>
+          </select>
         </div>
 
         <!-- Delivery & Postal Helper Card in Modal -->
@@ -893,6 +985,19 @@
     </div>
   </div>
 
+  <div class="modal" id="trackOrderModal">
+    <div class="modal-content" style="max-width: 520px; text-align: center;">
+      <button class="close-modal" onclick="closeModal('trackOrderModal')">&times;</button>
+      <h2 style="color: var(--primary); margin-bottom: 8px;" data-ta="📦 ஆர்டர் உறுதி & நிலை (Order Confirmation & Status)" data-en="📦 Order Confirmation & Status Tracker">📦 ஆர்டர் உறுதி & நிலை (Order Confirmation & Status)</h2>
+      <p style="font-size: 13px; color: var(--text-light); margin-bottom: 16px;" data-ta="உங்கள் ஆர்டர் எண்ணை உள்ளிடவும் அல்லது சமீபத்திய ஆர்டரைப் பார்க்கவும்." data-en="Enter your JOTHIZ Order ID or view your latest saved order details.">உங்கள் ஆர்டர் எண்ணை உள்ளிடவும் அல்லது சமீபத்திய ஆர்டரைப் பார்க்கவும்.</p>
+      <div class="pincode-row" style="margin-bottom: 14px;">
+        <input type="text" id="trackOrderInput" placeholder="JTZ-YYYYMMDD-XXXX" style="flex: 1; padding: 11px 14px; border-radius: 10px; border: 1.5px solid var(--border); font-family: inherit;">
+        <button type="button" class="pincode-btn" onclick="lookupOrderStatus()" data-ta="தேடு" data-en="Track">தேடு</button>
+      </div>
+      <div id="trackOrderResult" style="text-align: left;"></div>
+    </div>
+  </div>
+
   <div class="overlay" id="overlay" onclick="closeAll()"></div>
   <div class="toast" id="toast">Item Added to Cart!</div>
 
@@ -965,6 +1070,21 @@
     </div>
   </section>
 
+  <!-- Newsletter & Harvest Price Alerts -->
+  <section class="newsletter-section reveal" id="newsletterSection">
+    <div class="newsletter-box">
+      <h2 data-ta="🌾 புதிய அறுவடை & விலை அறிவிப்புகள்" data-en="🌾 Seasonal Harvest & Rate Updates">🌾 புதிய அறுவடை & விலை அறிவிப்புகள்</h2>
+      <p data-ta="கவுந்தப்பாடி புதிய சீசன் சர்க்கரை இருப்பு மற்றும் மொத்த விலை விவரங்களை மின்னஞ்சலில் பெறுங்கள்." data-en="Subscribe for fresh Kavundapadi harvest arrivals and seasonal wholesale rate notifications.">கவுந்தப்பாடி புதிய சீசன் சர்க்கரை இருப்பு மற்றும் மொத்த விலை விவரங்களை மின்னஞ்சலில் பெறுங்கள்.</p>
+      <form class="newsletter-form" id="newsletterForm" action="https://formspree.io/f/mykwjrjq" method="POST">
+        <input type="text" name="company" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
+        <input type="hidden" name="type" value="Newsletter Subscription">
+        <input type="email" id="newsletterEmail" name="email" placeholder="உங்கள் மின்னஞ்சல் (Enter your email)" required>
+        <button type="submit" id="newsletterBtn" data-ta="இணையுங்கள்" data-en="Subscribe">இணையுங்கள்</button>
+      </form>
+      <div id="newsletterStatus" style="margin-top: 12px; font-size: 13px; font-weight: 600; color: #a5d6a7; display: none;"></div>
+    </div>
+  </section>
+
   <!-- Trust Bar -->
   <section class="trust-badge-container">
     <div class="trust-badge-item">
@@ -1031,10 +1151,14 @@
         </div>
       </div>
 
-      <!-- Legal Info -->
+      <!-- Quick Links & Policies -->
       <div class="footer-links-col">
-        <h4 style="color: var(--white); margin-bottom: 20px; font-size: 1.1rem;">Policies</h4>
+        <h4 style="color: var(--white); margin-bottom: 20px; font-size: 1.1rem;" data-ta="பக்கங்கள் & கொள்கைகள்" data-en="Pages & Policies">Pages & Policies</h4>
         <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px;">
+          <a href="wholesale.html" style="color: var(--accent-light); text-decoration: none;" data-ta="மொத்த விற்பனை (Wholesale)" data-en="Wholesale Supply">மொத்த விற்பனை (Wholesale)</a>
+          <a href="about.html" style="color: var(--accent-light); text-decoration: none;" data-ta="எங்களைப் பற்றி (About Us)" data-en="About Us">எங்களைப் பற்றி (About Us)</a>
+          <a href="contact.html" style="color: var(--accent-light); text-decoration: none;" data-ta="தொடர்பு (Contact Us)" data-en="Contact Us">தொடர்பு (Contact Us)</a>
+          <a href="javascript:void(0)" onclick="openTrackOrderModal()" style="color: var(--accent-light); text-decoration: none;" data-ta="ஆர்டர் நிலை (Track Order)" data-en="Track Order">ஆர்டர் நிலை (Track Order)</a>
           <a href="javascript:void(0)" onclick="openModal('privacyModal')"
             style="color: var(--accent-light); text-decoration: none;">Privacy Policy</a>
           <a href="javascript:void(0)" onclick="openModal('termsModal')"
