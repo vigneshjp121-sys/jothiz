@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JOTHIZ Admin Dashboard</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="../jothiz_logo.png">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <section id="loginView" class="login-wrap">
+    <div class="login-card">
+      <h1>JOTHIZ Admin Sign In</h1>
+      <p style="color:var(--muted);margin-bottom:16px;font-size:13px;">Authorized staff only. Configure <code>apiBaseUrl</code> in <code>/config.js</code> after deploying the Worker API.</p>
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" class="input" required autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" class="input" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn" style="width:100%;">Sign In</button>
+        <div id="loginMsg" class="msg msg-err hidden"></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="appView" class="app-shell hidden">
+    <aside class="sidebar">
+      <h2>JOTHIZ</h2>
+      <button type="button" class="side-btn active" data-tab="overview">Overview</button>
+      <button type="button" class="side-btn" data-tab="orders">Orders</button>
+      <button type="button" class="side-btn" data-tab="inventory">Inventory &amp; Pricing</button>
+      <button type="button" class="side-btn" data-tab="enquiries">Enquiries</button>
+      <button type="button" class="side-btn" data-tab="marketing">Expenses &amp; Profit</button>
+      <button type="button" class="side-btn" data-tab="blog">Blog CMS</button>
+      <button type="button" class="side-btn" data-tab="audit">Audit Logs</button>
+      <button type="button" class="side-btn" id="logoutBtn" style="margin-top:auto;">Sign Out</button>
+    </aside>
+
+    <main class="main-area">
+      <div class="topbar">
+        <div>
+          <h1 id="tabTitle" style="color:var(--green);font-size:1.35rem;">Dashboard Overview</h1>
+          <small id="userLabel" style="color:var(--muted);"></small>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="refreshBtn">Refresh</button>
+      </div>
+      <div id="globalMsg" class="msg hidden"></div>
+
+      <div id="tab-overview" class="tab-panel">
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="panel">
+          <h3>Low Stock Alerts</h3>
+          <div id="lowStockBox">No alerts.</div>
+        </div>
+      </div>
+
+      <div id="tab-orders" class="tab-panel hidden">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <h3 style="margin:0;">Orders</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <select id="orderFilterStatus" class="input" style="width:auto;">
+                <option value="">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="packed">Packed</option>
+                <option value="dispatched">Dispatched</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+              <button type="button" class="btn btn-outline btn-sm" id="exportCsvBtn">Export CSV</button>
+            </div>
+          </div>
+          <div class="tbl-wrap" id="ordersTable"></div>
+        </div>
+      </div>
+
+      <div id="tab-inventory" class="tab-panel hidden">
+        <div class="panel">
+          <h3>Product Inventory &amp; Cost per kg</h3>
+          <div class="tbl-wrap" id="inventoryTable"></div>
+        </div>
+        <div class="panel">
+          <h3>Centralized Pricing Tiers (Owner Role)</h3>
+          <div id="tiersFormBox"></div>
+        </div>
+      </div>
+
+      <div id="tab-enquiries" class="tab-panel hidden">
+        <div class="panel">
+          <h3>Wholesale &amp; Contact Enquiries</h3>
+          <div class="tbl-wrap" id="enquiriesTable"></div>
+        </div>
+      </div>
+
+      <div id="tab-marketing" class="tab-panel hidden">
+        <div class="panel">
+          <h3>Log Marketing Expense (Monthly Budget: ₹2,000)</h3>
+          <form id="expenseForm">
+            <div class="grid-2">
+              <div class="field"><label for="expDate">Date</label><input type="date" id="expDate" class="input" required></div>
+              <div class="field"><label for="expChannel">Channel</label><input type="text" id="expChannel" class="input" placeholder="Facebook Ads / Samples" required></div>
+              <div class="field"><label for="expCampaign">Campaign</label><input type="text" id="expCampaign" class="input"></div>
+              <div class="field"><label for="expAmount">Amount (INR)</label><input type="number" step="0.01" min="0" id="expAmount" class="input" required></div>
+              <div class="field"><label for="expLeads">Leads Generated</label><input type="number" min="0" id="expLeads" class="input" value="0"></div>
+            </div>
+            <button type="submit" class="btn btn-sm">Add Expense</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h3>Recorded Expenses</h3>
+          <div class="tbl-wrap" id="expensesTable"></div>
+        </div>
+      </div>
+
+      <div id="tab-blog" class="tab-panel hidden">
+        <div class="panel">
+          <h3>Create / Update Blog Article</h3>
+          <form id="blogForm">
+            <div class="grid-2">
+              <div class="field"><label for="blogSlug">Slug</label><input type="text" id="blogSlug" class="input" placeholder="how-to-store-nattu-sakkarai" required></div>
+              <div class="field"><label for="blogLang">Language</label><select id="blogLang" class="input"><option value="en">English</option><option value="ta">Tamil</option></select></div>
+              <div class="field"><label for="blogCategory">Category</label><input type="text" id="blogCategory" class="input" value="Guides"></div>
+              <div class="field"><label for="blogPub">Status</label><select id="blogPub" class="input"><option value="1">Published</option><option value="0">Draft</option></select></div>
+            </div>
+            <div class="field"><label for="blogTitle">Title</label><input type="text" id="blogTitle" class="input" required></div>
+            <div class="field"><label for="blogExcerpt">Excerpt / Meta Description</label><input type="text" id="blogExcerpt" class="input" required></div>
+            <div class="field"><label for="blogBody">Markdown Content</label><textarea id="blogBody" class="input" rows="6" required></textarea></div>
+            <button type="submit" class="btn btn-sm">Save Article</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h3>Existing Posts</h3>
+          <div class="tbl-wrap" id="blogTable"></div>
+        </div>
+      </div>
+
+      <div id="tab-audit" class="tab-panel hidden">
+        <div class="panel">
+          <h3>Recent Security &amp; Admin Audit Logs</h3>
+          <div class="tbl-wrap" id="auditTable"></div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <script src="../config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
