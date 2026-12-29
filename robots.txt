@@ -1,5 +1,10 @@
+# JOTHIZ — Robots & AI Crawler Policy
+# Public product and educational pages are open to search engines and AI search assistants.
+# Private admin endpoints and APIs are disallowed from indexing.
+
 User-agent: *
 Allow: /
+Disallow: /admin/
+Disallow: /api/
 
 Sitemap: https://jothiz.com/sitemap.xml
-
