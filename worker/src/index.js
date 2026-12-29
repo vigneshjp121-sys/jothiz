@@ -1,0 +1,104 @@
+/**
+ * JOTHIZ Cloudflare Worker — Main REST API Entrypoint
+ */
+
+import { buildSecurityHeaders, errorResponse, jsonResponse } from "./lib/response.js";
+import {
+  handlePublicCatalog,
+  handlePublicTestimonials,
+  handlePublicBlogList,
+  handlePublicBlogPost,
+  handleQuoteCart,
+  handleCreateOrder,
+  handleTrackOrder,
+  handleCreateEnquiry,
+  handleNewsletterSubscribe
+} from "./routes/public.js";
+import {
+  handleAdminLogin,
+  handleAdminLogout,
+  handleAdminMe,
+  handleAdminDashboard,
+  handleAdminListOrders,
+  handleAdminUpdateOrder,
+  handleAdminExportOrdersCsv,
+  handleAdminInventoryUpdate,
+  handleAdminPricingTiersUpdate,
+  handleAdminEnquiries,
+  handleAdminUpdateEnquiry,
+  handleAdminListExpenses,
+  handleAdminAddExpense,
+  handleAdminListBlog,
+  handleAdminSaveBlog,
+  handleAdminAuditLogs
+} from "./routes/admin.js";
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    const method = request.method.toUpperCase();
+
+    // CORS Preflight
+    if (method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: buildSecurityHeaders(request, env)
+      });
+    }
+
+    try {
+      // Health check
+      if (method === "GET" && (path === "/" || path === "/api/health")) {
+        return jsonResponse(request, env, { ok: true, service: "jothiz-api", status: "healthy" });
+      }
+
+      // Public APIs
+      if (method === "GET" && path === "/api/catalog") return await handlePublicCatalog(request, env);
+      if (method === "GET" && path === "/api/testimonials") return await handlePublicTestimonials(request, env);
+      if (method === "GET" && path === "/api/blog") return await handlePublicBlogList(request, env);
+      if (method === "GET" && path.startsWith("/api/blog/")) {
+        return await handlePublicBlogPost(request, env, decodeURIComponent(path.slice("/api/blog/".length)));
+      }
+      if (method === "POST" && path === "/api/cart/quote") return await handleQuoteCart(request, env);
+      if (method === "POST" && path === "/api/orders") return await handleCreateOrder(request, env);
+      if (method === "GET" && path === "/api/orders/track") return await handleTrackOrder(request, env);
+      if (method === "POST" && path === "/api/enquiries") return await handleCreateEnquiry(request, env);
+      if (method === "POST" && path === "/api/newsletter") return await handleNewsletterSubscribe(request, env);
+
+      // Admin Auth
+      if (method === "POST" && path === "/api/admin/login") return await handleAdminLogin(request, env);
+      if (method === "POST" && path === "/api/admin/logout") return await handleAdminLogout(request, env);
+      if (method === "GET" && path === "/api/admin/me") return await handleAdminMe(request, env);
+
+      // Protected Admin APIs
+      if (method === "GET" && path === "/api/admin/dashboard") return await handleAdminDashboard(request, env);
+      if (method === "GET" && path === "/api/admin/orders") return await handleAdminListOrders(request, env);
+      if (method === "GET" && path === "/api/admin/orders/export") return await handleAdminExportOrdersCsv(request, env);
+      if (method === "PATCH" && path.startsWith("/api/admin/orders/")) {
+        return await handleAdminUpdateOrder(request, env, decodeURIComponent(path.slice("/api/admin/orders/".length)));
+      }
+      if (method === "PATCH" && path.startsWith("/api/admin/inventory/")) {
+        return await handleAdminInventoryUpdate(request, env, path.slice("/api/admin/inventory/".length));
+      }
+      if (method === "PUT" && path === "/api/admin/pricing-tiers") {
+        return await handleAdminPricingTiersUpdate(request, env);
+      }
+      if (method === "GET" && path === "/api/admin/enquiries") return await handleAdminEnquiries(request, env);
+      if (method === "PATCH" && path.startsWith("/api/admin/enquiries/")) {
+        return await handleAdminUpdateEnquiry(request, env, path.slice("/api/admin/enquiries/".length));
+      }
+      if (method === "GET" && path === "/api/admin/expenses") return await handleAdminListExpenses(request, env);
+      if (method === "POST" && path === "/api/admin/expenses") return await handleAdminAddExpense(request, env);
+      if (method === "GET" && path === "/api/admin/blog") return await handleAdminListBlog(request, env);
+      if (method === "POST" && path === "/api/admin/blog") return await handleAdminSaveBlog(request, env);
+      if (method === "GET" && path === "/api/admin/audit-logs") return await handleAdminAuditLogs(request, env);
+
+      return errorResponse(request, env, "Endpoint not found.", 404, "NOT_FOUND");
+    } catch (err) {
+      // Never leak stack traces or internal DB details to clients
+      console.error("worker_unhandled_error", path, err?.message || "unknown");
+      return errorResponse(request, env, "An unexpected error occurred.", 500, "INTERNAL_ERROR");
+    }
+  }
+};

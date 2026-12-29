@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Article | JOTHIZ Country Sugar Guides</title>
+  <meta name="description" content="Factual guide article from JOTHIZ on traditional Kavundapadi country sugar (Nattu Sakkarai).">
+  <meta name="theme-color" content="#254B32">
+  <link rel="icon" type="image/png" href="../jothiz_logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a href="../index.html" class="brand"><img src="../jothiz_logo.png" alt="JOTHIZ Logo" width="40" height="40"><span><span class="brand-name">JOTHIZ</span></span></a>
+      <nav aria-label="Primary navigation"><ul class="nav-links" id="primaryNav"><li><a href="../index.html">Home</a></li><li><a href="../country-sugar.html">Country Sugar</a></li><li><a href="../wholesale.html">Wholesale</a></li><li><a href="index.html" class="active">Blog</a></li><li><a href="../contact.html">Contact</a></li></ul></nav>
+    </div>
+  </header>
+  <main class="section section--cream">
+    <div class="container" style="max-width:800px;">
+      <p style="margin-bottom:14px;"><a href="index.html">← Back to all articles</a></p>
+      <article class="info-card" id="articleContainer">
+        <h1>Loading article…</h1>
+      </article>
+    </div>
+  </main>
+  <script src="../config.js" defer></script>
+  <script>
+    (async () => {
+      const cfg = window.JOTHIZ_CONFIG || {};
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+      const slug = new URLSearchParams(window.location.search).get("slug") || "what-is-nattu-sakkarai";
+      const staticArticles = {
+        "what-is-nattu-sakkarai": {
+          title: "What Is Nattu Sakkarai (Country Sugar)?",
+          lang: "en",
+          content_markdown: "Nattu Sakkarai (country sugar) is a traditional unrefined cane sweetener widely used in Tamil Nadu households, tea shops, bakeries, and sweet kitchens.\n\n## How It Is Made\nSugarcane juice is extracted, heated in wide open pans, cooled naturally, and broken into golden-brown granules.\n\n## What to Check Before Buying\n- Sealed moisture-proof pouches or lined sacks.\n- Digital weighing video proof for bulk sacks.\n- Clear per-kg slab pricing (5 kg ₹75/kg down to 100 kg ₹62/kg)."
+        },
+        "nattu-sakkarai-endral-enna": {
+          title: "நாட்டுச் சர்க்கரை என்றால் என்ன?",
+          lang: "ta",
+          content_markdown: "நாட்டுச் சர்க்கரை என்பது கரும்புச் சாற்றை பாரம்பரிய முறையில் காய்ச்சி, ஆறவைத்து, சலித்து தயாரிக்கப்படும் சுத்திகரிக்கப்படாத இனிப்பாகும்.\n\n## வாங்கும் முன் கவனிக்க வேண்டியவை\n- ஈரப்பதம் புகாத சீல் செய்யப்பட்ட பேக்கிங்.\n- மொத்த மூட்டைகளுக்கு டிஜிட்டல் எடை வீடியோ ஆதாரம்.\n- 5 kg முதல் 100 kg வரையிலான வெளிப்படையான விலை அட்டவணை."
+        },
+        "wholesale-country-sugar-buying-guide": {
+          title: "Wholesale Country Sugar Buying Guide (Tamil Nadu)",
+          lang: "en",
+          content_markdown: "## Pack Size Selection\n- Tea shops & cafes: 10 kg (₹700) or 20 kg (₹1,400).\n- Bakeries & sweet shops: 30 kg sack (₹1,950) or 50 kg sack (₹3,150).\n- Distributors & large events: 100 kg (2 × 50 kg at ₹6,200).\n\n## Dispatch Modes\n10 km direct delivery around Bommanpatti / Kavindapadi (paid fee), India Post for 5–20 kg, and lorry parcel for 30 kg+."
+        }
+      };
+
+      function renderMdSafe(md) {
+        return esc(md).split(/\n\n+/).map((block) => {
+          if (block.startsWith("## ")) return `<h2 style="color:var(--green);margin:18px 0 8px;">${block.slice(3)}</h2>`;
+          if (block.split("\n").every((l) => l.startsWith("- "))) {
+            return `<ul style="padding-left:20px;margin:8px 0;">${block.split("\n").map((l) => `<li>${l.slice(2)}</li>`).join("")}</ul>`;
+          }
+          return `<p style="margin:10px 0;">${block.replace(/\n/g, "<br>")}</p>`;
+        }).join("");
+      }
+
+      let post = staticArticles[slug] || null;
+      if (cfg.apiBaseUrl) {
+        try {
+          const r = await fetch(cfg.apiBaseUrl.replace(/\/$/, "") + "/api/blog/" + encodeURIComponent(slug));
+          if (r.ok) {
+            const d = await r.json();
+            if (d.ok && d.post) post = d.post;
+          }
+        } catch {}
+      }
+
+      const box = document.getElementById("articleContainer");
+      if (!post) {
+        box.innerHTML = '<h1>Article not found</h1><p><a href="index.html">Return to Blog</a></p>';
+        return;
+      }
+      document.title = post.title + " | JOTHIZ";
+      document.documentElement.lang = post.lang || "en";
+      box.innerHTML = `<h1 style="color:var(--green);margin-bottom:14px;">${esc(post.title)}</h1><div>${renderMdSafe(post.content_markdown || "")}</div><hr style="margin:24px 0;border:none;border-top:1px solid var(--border);"><a href="../index.html#products" class="btn btn-primary btn-sm">Browse Packs &amp; Pricing</a>`;
+    })();
+  </script>
+</body>
+</html>

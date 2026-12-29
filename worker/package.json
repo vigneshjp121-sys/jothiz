@@ -1,0 +1,17 @@
+{
+  "name": "jothiz-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker + D1 REST API for JOTHIZ Country Sugar e-commerce platform",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "db:migrate:local": "wrangler d1 migrations apply jothiz-db --local",
+    "db:migrate:prod": "wrangler d1 migrations apply jothiz-db --remote",
+    "db:backup:prod": "wrangler d1 export jothiz-db --remote --output=../backups/jothiz-d1-backup.sql",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^3.100.0"
+  }
+}

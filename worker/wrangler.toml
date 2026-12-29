@@ -1,0 +1,21 @@
+name = "jothiz-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Replace database_id after running: npx wrangler d1 create jothiz-db
+[[d1_databases]]
+binding = "DB"
+database_name = "jothiz-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "../migrations"
+
+[vars]
+ALLOWED_ORIGINS = "https://jothiz.com,https://www.jothiz.com"
+ENVIRONMENT = "production"
+# Set secrets via `npx wrangler secret put <NAME>`:
+# - RECAPTCHA_SECRET_KEY (optional; enables server-side reCAPTCHA v3 verification)
+# - META_CAPI_ACCESS_TOKEN (optional; enables Meta Conversions API forwarding)
+# - META_PIXEL_ID (optional; paired with META_CAPI_ACCESS_TOKEN)
+# - NOTIFICATION_WEBHOOK_URL (optional; order alert webhook)
+# - SESSION_COOKIE_DOMAIN (optional; defaults to current Worker host)

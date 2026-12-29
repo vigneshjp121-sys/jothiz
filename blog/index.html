@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Country Sugar Guides &amp; Blog (Tamil &amp; English) | JOTHIZ</title>
+  <meta name="description" content="Factual guides on Nattu Sakkarai (country sugar): preparation, wholesale buying tips, storage methods, and retail pack comparison for Tamil Nadu buyers.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#254B32">
+  <link rel="canonical" href="https://jothiz.com/blog/">
+  <link rel="icon" type="image/png" href="../jothiz_logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a href="../index.html" class="brand"><img src="../jothiz_logo.png" alt="JOTHIZ Logo" width="40" height="40"><span><span class="brand-name">JOTHIZ</span></span></a>
+      <nav aria-label="Primary navigation"><ul class="nav-links" id="primaryNav"><li><a href="../index.html">Home</a></li><li><a href="../country-sugar.html">Country Sugar</a></li><li><a href="../retail.html">Retail</a></li><li><a href="../wholesale.html">Wholesale</a></li><li><a href="index.html" class="active">Blog</a></li><li><a href="../about-us.html">About</a></li><li><a href="../contact.html">Contact</a></li></ul></nav>
+      <div class="nav-actions"><button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle menu">☰</button></div>
+    </div>
+  </header>
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="breadcrumbs"><a href="../index.html">Home</a> / <span>Blog</span></div>
+        <h1>Country Sugar Guides (Tamil &amp; English)</h1>
+        <p>Practical, factual articles for households, tea shops, bakeries, sweet shops, and wholesale buyers.</p>
+      </div>
+    </section>
+    <section class="section section--cream">
+      <div class="container">
+        <div class="filter-group" style="margin-bottom:24px;">
+          <button type="button" class="filter-btn active" data-blog-lang="all">All</button>
+          <button type="button" class="filter-btn" data-blog-lang="en">English</button>
+          <button type="button" class="filter-btn" data-blog-lang="ta">தமிழ்</button>
+        </div>
+        <div class="cards-3" id="blogList"></div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-bottom" style="margin-top:0;border-top:none;padding-top:0;">
+      <span>© 2026 JOTHIZ • Kavindapadi, Erode</span>
+      <span><a href="../delivery-policy.html">Delivery Policy</a> • <a href="../privacy-policy.html">Privacy</a> • <a href="../terms.html">Terms</a></span>
+    </div>
+  </footer>
+  <script src="../config.js" defer></script>
+  <script>
+    (async () => {
+      const cfg = window.JOTHIZ_CONFIG || {};
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+      let posts = [
+        { slug: "what-is-nattu-sakkarai", lang: "en", category: "Education", title: "What Is Nattu Sakkarai (Country Sugar)?", excerpt: "An introduction to traditional unrefined cane sugar, how it compares with refined white sugar, and what to check before ordering." },
+        { slug: "nattu-sakkarai-endral-enna", lang: "ta", category: "கல்வி", title: "நாட்டுச் சர்க்கரை என்றால் என்ன? வாங்கும் வழிகாட்டி", excerpt: "பாரம்பரிய நாட்டுச் சர்க்கரை தயாரிப்பு, எடை சரிபார்ப்பு மற்றும் பேக்கிங் குறிப்புகள்." },
+        { slug: "wholesale-country-sugar-buying-guide", lang: "en", category: "Wholesale", title: "Wholesale Country Sugar Buying Guide (Tamil Nadu)", excerpt: "Choosing 10 kg, 20 kg, 30 kg, 50 kg, or 100 kg packs plus dispatch options via India Post and lorry parcel." }
+      ];
+      if (cfg.apiBaseUrl) {
+        try {
+          const r = await fetch(cfg.apiBaseUrl.replace(/\/$/, "") + "/api/blog");
+          if (r.ok) {
+            const d = await r.json();
+            if (d.ok && Array.isArray(d.posts) && d.posts.length) posts = d.posts;
+          }
+        } catch {}
+      }
+      const list = document.getElementById("blogList");
+      function render(langFilter) {
+        const items = posts.filter((p) => langFilter === "all" || p.lang === langFilter);
+        list.innerHTML = items.map((p) => `<article class="info-card" style="display:flex;flex-direction:column;">
+          <span class="product-cat">${esc(p.category)} • ${p.lang === "ta" ? "தமிழ்" : "English"}</span>
+          <h3>${esc(p.title)}</h3>
+          <p style="margin-bottom:14px;">${esc(p.excerpt)}</p>
+          <a href="article.html?slug=${encodeURIComponent(p.slug)}" class="btn btn-outline btn-sm" style="margin-top:auto;align-self:flex-start;">Read Article →</a>
+        </article>`).join("");
+      }
+      document.querySelectorAll("[data-blog-lang]").forEach((b) => b.addEventListener("click", () => {
+        document.querySelectorAll("[data-blog-lang]").forEach((x) => x.classList.toggle("active", x === b));
+        render(b.dataset.blogLang);
+      }));
+      render("all");
+      document.getElementById("menuToggle")?.addEventListener("click", () => document.getElementById("primaryNav")?.classList.toggle("open"));
+    })();
+  </script>
+</body>
+</html>

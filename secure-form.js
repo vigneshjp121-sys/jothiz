@@ -1,128 +1,209 @@
+/**
+ * JOTHIZ — Hardened Enquiry & Newsletter Form Handler
+ * - Submits to Cloudflare Worker API when configured, with Formspree fallback.
+ * - Client-side validation for UX only; server performs authoritative validation.
+ * - Lazy-loads reCAPTCHA v3 only when the user focuses a form (zero render blocking).
+ */
 (() => {
   "use strict";
 
-  /* ============================
-     FORM SECURITY + VALIDATION
-  ============================ */
+  const cfg = window.JOTHIZ_CONFIG || {};
+  const COOLDOWN_MS = 30000;
+  let recaptchaLoaded = false;
 
-  const form = document.getElementById("enquiryForm");
-  if (!form) return;
-
-  const successMsg = document.getElementById("successMsg");
-  const submitBtn = document.getElementById("submitBtn");
-
-  const nameInput = document.getElementById("name");
-  const phoneInput = document.getElementById("phone");
-  const emailInput = document.getElementById("email");
-  const messageInput = document.getElementById("message");
-  const recaptchaToken = document.getElementById("recaptchaToken");
-  const botField = form.querySelector('[name="company"]');
-
-  const nameError = document.getElementById("nameError");
-  const phoneError = document.getElementById("phoneError");
-  const emailError = document.getElementById("emailError");
-  const messageError = document.getElementById("messageError");
-
-  let isSubmitting = false;
-  const COOLDOWN_SECONDS = 30;
-  const SITE_KEY = "6Ld5L1gsAAAAANznU_17Wn9cbvPO3OSeWy-Z1RZn";
-
-  function sanitize(str) {
-    return str.replace(/[<>]/g, "").trim();
+  function loadRecaptchaLazy() {
+    if (recaptchaLoaded || !cfg.recaptchaSiteKey) return;
+    recaptchaLoaded = true;
+    const s = document.createElement("script");
+    s.async = true;
+    s.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(cfg.recaptchaSiteKey)}`;
+    document.head.appendChild(s);
   }
 
-  function validateForm() {
-    let valid = true;
-
-    if (nameInput.value.trim().length < 2) {
-      nameError.style.display = "block";
-      valid = false;
-    } else nameError.style.display = "none";
-
-    const phonePattern = /^[6-9][0-9]{9}$/;
-    if (!phonePattern.test(phoneInput.value.trim())) {
-      phoneError.style.display = "block";
-      valid = false;
-    } else phoneError.style.display = "none";
-
-    if (emailInput.value.trim() !== "" && !emailInput.checkValidity()) {
-      emailError.style.display = "block";
-      valid = false;
-    } else emailError.style.display = "none";
-
-    if (messageInput.value.trim().length < 10) {
-      messageError.style.display = "block";
-      valid = false;
-    } else messageError.style.display = "none";
-
-    return valid;
+  function getRecaptchaToken(action) {
+    return new Promise((resolve) => {
+      if (!cfg.recaptchaSiteKey || typeof window.grecaptcha === "undefined" || !window.grecaptcha.ready) {
+        return resolve("");
+      }
+      window.grecaptcha.ready(() => {
+        window.grecaptcha
+          .execute(cfg.recaptchaSiteKey, { action })
+          .then((t) => resolve(t || ""))
+          .catch(() => resolve(""));
+      });
+    });
   }
 
-  function isInCooldown() {
-    const lastTime = localStorage.getItem("lastSubmitTime");
-    if (!lastTime) return false;
-    return (Date.now() - parseInt(lastTime, 10)) / 1000 < COOLDOWN_SECONDS;
+  function showFormAlert(el, kind, message) {
+    if (!el) return;
+    el.className = `alert alert-${kind}`;
+    el.textContent = message;
+    el.style.display = "block";
   }
 
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
+  function setError(id, show) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle("show", Boolean(show));
+  }
 
-    if (isSubmitting) return;
-    if (botField && botField.value !== "") return;
+  // Enquiry & Wholesale Forms
+  const enquiryForm = document.getElementById("enquiryForm");
+  if (enquiryForm) {
+    enquiryForm.addEventListener("focusin", loadRecaptchaLazy, { once: true });
 
-    if (isInCooldown()) {
-      alert("⏳ 30 விநாடிகள் கழித்து முயற்சிக்கவும்.");
-      return;
-    }
+    let busy = false;
+    enquiryForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
 
-    if (!validateForm()) return;
+      const trap = enquiryForm.querySelector('[name="company"]');
+      if (trap && trap.value.trim() !== "") return;
 
-    isSubmitting = true;
-    submitBtn.disabled = true;
+      const statusEl = document.getElementById("formStatus");
+      const submitBtn = document.getElementById("submitBtn");
+      const last = Number(localStorage.getItem("lastEnquirySubmitTs") || "0");
+      if (Date.now() - last < COOLDOWN_MS) {
+        showFormAlert(statusEl, "info", "Please wait 30 seconds before sending another enquiry.");
+        return;
+      }
 
-    async function doSubmit(token) {
-      if (token && recaptchaToken) recaptchaToken.value = token;
+      const name = (document.getElementById("name")?.value || "").trim();
+      const phone = (document.getElementById("phone")?.value || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+      const email = (document.getElementById("email")?.value || "").trim();
+      const message = (document.getElementById("message")?.value || "").trim();
+      const inquiryType = enquiryForm.querySelector('[name="inquiry_type"]')?.value || "general";
+      const businessType = enquiryForm.querySelector('[name="business_type"]')?.value || "";
+      const locationCity = (document.getElementById("locationCity")?.value || "").trim();
+      const requiredQty = document.getElementById("requiredQtyKg")?.value || "";
 
-      const formData = new FormData(form);
-      formData.set("name", sanitize(nameInput.value));
-      formData.set("phone", sanitize(phoneInput.value));
-      formData.set("email", sanitize(emailInput.value));
-      formData.set("message", sanitize(messageInput.value));
+      const badName = name.length < 2;
+      const badPhone = !/^[6-9][0-9]{9}$/.test(phone);
+      const badEmail = email !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+      const badMsg = message.length < 10;
+
+      setError("nameError", badName);
+      setError("phoneError", badPhone);
+      setError("emailError", badEmail);
+      setError("messageError", badMsg);
+      if (badName || badPhone || badEmail || badMsg) return;
+
+      busy = true;
+      if (submitBtn) submitBtn.disabled = true;
 
       try {
-        const response = await fetch(form.action, {
-          method: "POST",
-          body: formData,
-          headers: { "Accept": "application/json" },
-          credentials: "omit"
-        });
+        const recaptchaToken = await getRecaptchaToken("enquiry_submit");
+        let ok = false;
 
-        if (response.ok) {
-          localStorage.setItem("lastSubmitTime", Date.now().toString());
-          window.dataLayer = window.dataLayer || [];
-          window.dataLayer.push({ event: "form_submit", form_id: "enquiryForm" });
-          form.reset();
-          successMsg.style.display = "block";
+        if (cfg.apiBaseUrl) {
+          const resp = await fetch(`${cfg.apiBaseUrl.replace(/\/$/, "")}/api/enquiries`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              inquiryType: inquiryType.toLowerCase().includes("wholesale") ? "wholesale" : "general",
+              name,
+              phone,
+              email,
+              businessType,
+              locationCity,
+              requiredQtyKg: requiredQty ? Number(requiredQty) : null,
+              message,
+              recaptchaToken,
+              utm: window.JOTHIZ_ANALYTICS?.getStoredUtm() || null
+            })
+          });
+          ok = resp.ok;
+          if (!ok) {
+            const errData = await resp.json().catch(() => ({}));
+            throw new Error(errData?.error?.message || "Could not submit enquiry.");
+          }
         } else {
-          alert("❌ அனுப்ப முடியவில்லை.");
+          const fd = new FormData(enquiryForm);
+          fd.set("name", name.replace(/[<>]/g, ""));
+          fd.set("phone", phone);
+          fd.set("email", email);
+          fd.set("message", message.replace(/[<>]/g, ""));
+          if (recaptchaToken) fd.set("g-recaptcha-response", recaptchaToken);
+          const resp = await fetch(enquiryForm.action || cfg.formspreeFallbackUrl, {
+            method: "POST",
+            body: fd,
+            headers: { Accept: "application/json" },
+            credentials: "omit"
+          });
+          ok = resp.ok;
+        }
+
+        if (ok) {
+          localStorage.setItem("lastEnquirySubmitTs", String(Date.now()));
+          window.JOTHIZ_ANALYTICS?.track(
+            inquiryType.toLowerCase().includes("wholesale") ? "wholesale_enquiry" : "generate_lead",
+            { inquiry_type: inquiryType, page_path: window.location.pathname }
+          );
+          enquiryForm.reset();
+          showFormAlert(statusEl, "success", "Thank you! Your enquiry has been received. We will contact you shortly.");
+        } else {
+          throw new Error("Could not send enquiry right now.");
+        }
+      } catch (err) {
+        showFormAlert(statusEl, "error", err.message || "Network error. Please contact us directly on WhatsApp.");
+      } finally {
+        busy = false;
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+  }
+
+  // Newsletter Form (Consent-based)
+  const nlForm = document.getElementById("newsletterForm");
+  if (nlForm) {
+    let busy = false;
+    nlForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const trap = nlForm.querySelector('[name="company"]');
+      if (trap && trap.value.trim() !== "") return;
+
+      const email = (document.getElementById("newsletterEmail")?.value || "").trim();
+      const consent = document.getElementById("newsletterConsent")?.checked ?? true;
+      const status = document.getElementById("newsletterStatus");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        showFormAlert(status, "error", "Please enter a valid email address.");
+        return;
+      }
+      if (!consent) {
+        showFormAlert(status, "error", "Please confirm consent to receive harvest and rate updates.");
+        return;
+      }
+
+      busy = true;
+      try {
+        let ok = false;
+        if (cfg.apiBaseUrl) {
+          const resp = await fetch(`${cfg.apiBaseUrl.replace(/\/$/, "")}/api/newsletter`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, consent: true, sourcePage: window.location.pathname })
+          });
+          ok = resp.ok;
+        } else {
+          const resp = await fetch(cfg.formspreeFallbackUrl, {
+            method: "POST",
+            body: new FormData(nlForm),
+            headers: { Accept: "application/json" },
+            credentials: "omit"
+          });
+          ok = resp.ok;
+        }
+        if (ok) {
+          nlForm.reset();
+          showFormAlert(status, "success", "Subscribed! You will receive seasonal updates.");
+        } else {
+          showFormAlert(status, "error", "Subscription could not be completed right now.");
         }
       } catch {
-        alert("❌ Network error.");
+        showFormAlert(status, "error", "Network error. Please try again later.");
       } finally {
-        submitBtn.disabled = false;
-        isSubmitting = false;
+        busy = false;
       }
-    }
-
-    if (typeof grecaptcha !== 'undefined' && grecaptcha.ready) {
-      grecaptcha.ready(() => {
-        grecaptcha.execute(SITE_KEY, { action: "submit" })
-          .then(token => doSubmit(token))
-          .catch(() => doSubmit(""));
-      });
-    } else {
-      doSubmit("");
-    }
-  });
-
+    });
+  }
 })();
