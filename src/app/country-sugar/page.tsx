@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_CONFIG } from "@/lib/config";
 import { buildBreadcrumbSchema, buildProductAggregateSchema } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
+import { OptimizedPicture } from "@/components/ui/OptimizedPicture";
 
 export const metadata: Metadata = {
   title: "Kavundapadi Country Sugar (Nattu Sakkarai) | JOTHIZ Erode",
@@ -56,11 +57,12 @@ export default function CountrySugarPage() {
             </div>
           </div>
           <div className="rounded-3xl overflow-hidden border border-brand-border shadow-md">
-            <img
+            <OptimizedPicture
               src="/images/jothiz-pouches-4.jpg"
               alt="Kavundapadi Country Sugar golden-brown granular texture"
               width={600}
               height={450}
+              priority
               className="w-full h-auto object-cover"
             />
           </div>
