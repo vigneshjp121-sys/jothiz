@@ -3,8 +3,9 @@
 import React, { useEffect } from "react";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { useStorefront } from "@/context/StorefrontContext";
-import { formatInr, safeImagePath } from "@/lib/utils";
+import { formatInr } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { OptimizedPicture } from "@/components/ui/OptimizedPicture";
 
 export function CartDrawer() {
   const {
@@ -126,8 +127,8 @@ export function CartDrawer() {
                   key={line.variant.id}
                   className="flex gap-3 rounded-xl border border-brand-border p-3 bg-brand-cream/40"
                 >
-                  <img
-                    src={safeImagePath(line.product.image_url)}
+                  <OptimizedPicture
+                    src={line.product.image_url}
                     alt={title}
                     width={64}
                     height={64}

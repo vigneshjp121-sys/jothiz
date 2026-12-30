@@ -145,6 +145,32 @@ export function StorefrontProvider({ children }: { children: React.ReactNode }) 
       // ignore malformed storage
     }
 
+    // Cross-tab synchronization for cart & language
+    const onStorage = (e: StorageEvent) => {
+      try {
+        if (e.key === LANG_KEY && (e.newValue === "ta" || e.newValue === "en")) {
+          setLangState(e.newValue);
+          document.documentElement.lang = e.newValue;
+        } else if (e.key === CART_KEY && e.newValue) {
+          const parsed = JSON.parse(e.newValue) as unknown;
+          if (Array.isArray(parsed)) {
+            setCart(
+              parsed.filter(
+                (i): i is CartItem =>
+                  Boolean(i) &&
+                  Number.isInteger((i as CartItem).variantId) &&
+                  Number.isInteger((i as CartItem).qty) &&
+                  (i as CartItem).qty > 0
+              )
+            );
+          }
+        }
+      } catch {
+        // ignore malformed cross-tab data
+      }
+    };
+    window.addEventListener("storage", onStorage);
+
     // Global delegated analytics tracking for tel:/WhatsApp clicks
     const onDocClick = (e: MouseEvent) => {
       const target = (e.target as HTMLElement | null)?.closest?.('a[href^="tel:"], a[href*="wa.me"]');
@@ -156,7 +182,10 @@ export function StorefrontProvider({ children }: { children: React.ReactNode }) 
       });
     };
     document.addEventListener("click", onDocClick);
-    return () => document.removeEventListener("click", onDocClick);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("click", onDocClick);
+    };
   }, []);
 
   // Hydrate live catalog from Cloudflare Worker API when configured

@@ -71,15 +71,30 @@ export function ConsentBanner() {
   );
 }
 
-export function ToastNotice({ message }: { message: string | null }) {
+export function ToastNotice({
+  message,
+  onViewCart
+}: {
+  message: string | null;
+  onViewCart?: () => void;
+}) {
   if (!message) return null;
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[60] rounded-xl bg-brand-green-dark text-white px-4 py-2.5 text-sm font-medium shadow-xl max-w-[90vw] text-center"
+      className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[60] rounded-xl bg-brand-green-dark text-white px-4 py-2.5 text-sm font-medium shadow-xl max-w-[92vw] flex items-center gap-3"
     >
-      {message}
+      <span>{message}</span>
+      {onViewCart ? (
+        <button
+          type="button"
+          onClick={onViewCart}
+          className="text-xs font-bold text-brand-gold-soft underline whitespace-nowrap cursor-pointer hover:text-white"
+        >
+          View Cart
+        </button>
+      ) : null}
     </div>
   );
 }

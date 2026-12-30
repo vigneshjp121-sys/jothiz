@@ -16,8 +16,10 @@ import { buildWhatsAppUrl } from "@/lib/config";
 import { Button } from "@/components/ui/button";
 import { ProductCatalog } from "@/components/storefront/ProductCatalog";
 import { PricingSlabTable } from "@/components/storefront/PricingSlabTable";
+import { BulkSavingsCalculator } from "@/components/storefront/BulkSavingsCalculator";
 import { GalleryLightbox } from "@/components/storefront/GalleryLightbox";
 import { TestimonialsSection } from "@/components/storefront/TestimonialsSection";
+import { OptimizedPicture } from "@/components/ui/OptimizedPicture";
 
 export function HomeView() {
   const { t, openVariantPicker } = useStorefront();
@@ -76,12 +78,12 @@ export function HomeView() {
 
           <div className="relative">
             <div className="rounded-3xl overflow-hidden border-2 border-brand-gold/40 shadow-2xl bg-brand-cream">
-              <img
+              <OptimizedPicture
                 src="/images/jothiz-30kg-promo.jpg"
                 alt="JOTHIZ Kavundapadi Country Sugar 30 kg sack"
                 width={640}
                 height={640}
-                fetchPriority="high"
+                priority
                 className="w-full h-auto object-cover"
               />
             </div>
@@ -163,6 +165,9 @@ export function HomeView() {
           <PricingSlabTable />
         </div>
       </section>
+
+      {/* Interactive Bulk Price & Savings Calculator */}
+      <BulkSavingsCalculator />
 
       {/* How Ordering Works */}
       <section className="py-12 sm:py-16">

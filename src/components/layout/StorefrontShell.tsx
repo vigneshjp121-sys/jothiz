@@ -10,9 +10,10 @@ import { CheckoutModal } from "@/components/cart/CheckoutModal";
 import { InvoiceModal } from "@/components/cart/InvoiceModal";
 import { TrackOrderModal } from "@/components/cart/TrackOrderModal";
 import { useStorefront } from "@/context/StorefrontContext";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 
 export function StorefrontShell({ children }: { children: React.ReactNode }) {
-  const { toast } = useStorefront();
+  const { toast, setCartOpen } = useStorefront();
 
   return (
     <>
@@ -20,7 +21,9 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       <SiteHeader />
-      <main id="mainContent">{children}</main>
+      <main id="mainContent">
+        <ErrorBoundary>{children}</ErrorBoundary>
+      </main>
       <SiteFooter />
       <CartDrawer />
       <VariantPickerModal />
@@ -29,7 +32,7 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
       <TrackOrderModal />
       <MobileStickyWhatsApp />
       <ConsentBanner />
-      <ToastNotice message={toast} />
+      <ToastNotice message={toast} onViewCart={() => setCartOpen(true)} />
     </>
   );
 }

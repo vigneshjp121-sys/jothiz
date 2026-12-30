@@ -3,6 +3,7 @@ import { StorefrontShell } from "@/components/layout/StorefrontShell";
 import { PageHero } from "@/components/layout/PageHero";
 import { ProductCatalog } from "@/components/storefront/ProductCatalog";
 import { PricingSlabTable } from "@/components/storefront/PricingSlabTable";
+import { BulkSavingsCalculator } from "@/components/storefront/BulkSavingsCalculator";
 import { EnquiryForm } from "@/components/forms/EnquiryForm";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_CONFIG } from "@/lib/config";
@@ -44,6 +45,8 @@ export default function WholesalePage() {
             <h2 className="text-2xl font-bold text-brand-green mb-5">Wholesale Rate Slabs</h2>
             <PricingSlabTable />
           </div>
+
+          <BulkSavingsCalculator />
 
           <div className="rounded-3xl border border-brand-border bg-white p-6 sm:p-10 shadow-sm">
             <h2 className="text-2xl font-bold text-brand-green mb-2">

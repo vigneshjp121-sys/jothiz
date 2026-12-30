@@ -2,14 +2,37 @@
 
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Search } from "lucide-react";
+import { Download, Eye, Printer, Search } from "lucide-react";
 import { apiRequest, downloadProtectedCsv } from "@/lib/api";
-import { formatDate, formatInr } from "@/lib/utils";
+import { formatDate, formatDateTime, formatInr } from "@/lib/utils";
 import type { AdminOrder, OrderStatus, PaymentStatus } from "@/types";
 import { useAdmin, hasMinRole } from "@/context/AdminContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input, Select } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
+import { TableSkeleton } from "@/components/ui/Skeleton";
+import { OrderStatusStepper } from "@/components/storefront/OrderStatusStepper";
+
+interface OrderDetail extends AdminOrder {
+  items: Array<{
+    id: number;
+    product_name_en: string;
+    variant_label_en: string;
+    quantity: number;
+    line_weight_kg: number;
+    applied_unit_price_inr: number;
+    line_total_inr: number;
+  }>;
+  history: Array<{
+    id: number;
+    from_status?: string | null;
+    to_status: string;
+    note?: string | null;
+    created_at: string;
+    actor_name?: string | null;
+  }>;
+}
 
 const STATUSES: OrderStatus[] = ["pending", "confirmed", "packed", "dispatched", "delivered", "cancelled"];
 const PAY_STATUSES: PaymentStatus[] = ["unpaid", "partial", "paid", "refunded"];
@@ -20,7 +43,18 @@ export default function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [selectedOrderRef, setSelectedOrderRef] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { status: OrderStatus; payment_status: PaymentStatus; lr: string }>>({});
+
+  const detailQuery = useQuery({
+    queryKey: ["admin-order-detail", selectedOrderRef],
+    enabled: Boolean(selectedOrderRef),
+    queryFn: () =>
+      apiRequest<{ ok: boolean; order: OrderDetail }>(
+        `/api/admin/orders/${encodeURIComponent(selectedOrderRef!)}`,
+        { includeCredentials: true }
+      )
+  });
 
   const ordersQuery = useQuery({
     queryKey: ["admin-orders", statusFilter, search],
@@ -107,6 +141,9 @@ export default function AdminOrdersPage() {
       ) : null}
 
       <div className="rounded-2xl border border-brand-border bg-white overflow-x-auto shadow-sm">
+        {ordersQuery.isLoading ? (
+          <TableSkeleton rows={5} cols={5} />
+        ) : (
         <table className="w-full text-sm">
           <thead className="bg-brand-cream text-brand-brown text-xs">
             <tr>
@@ -121,7 +158,7 @@ export default function AdminOrdersPage() {
             {orders.length === 0 ? (
               <tr>
                 <td colSpan={5} className="p-8 text-center text-brand-muted">
-                  {ordersQuery.isLoading ? "Loading orders..." : "No orders found."}
+                  No orders found.
                 </td>
               </tr>
             ) : (
@@ -134,7 +171,14 @@ export default function AdminOrdersPage() {
                 return (
                   <tr key={o.order_ref} className="align-top">
                     <td className="p-3 whitespace-nowrap">
-                      <strong className="text-brand-green">{o.order_ref}</strong>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedOrderRef(o.order_ref)}
+                        className="inline-flex items-center gap-1 font-bold text-brand-green hover:underline cursor-pointer"
+                      >
+                        {o.order_ref}
+                        <Eye className="h-3.5 w-3.5 opacity-70" />
+                      </button>
                       <p className="text-xs text-brand-muted">{formatDate(o.created_at)}</p>
                     </td>
                     <td className="p-3">
@@ -215,7 +259,99 @@ export default function AdminOrdersPage() {
             )}
           </tbody>
         </table>
+        )}
       </div>
+
+      <Modal
+        open={Boolean(selectedOrderRef)}
+        onClose={() => setSelectedOrderRef(null)}
+        title={`Order Details — ${selectedOrderRef || ""}`}
+        maxWidthClass="max-w-2xl"
+      >
+        {detailQuery.isLoading ? (
+          <TableSkeleton rows={4} cols={3} />
+        ) : detailQuery.data?.order ? (
+          <div className="space-y-5 text-sm">
+            <OrderStatusStepper status={detailQuery.data.order.status} />
+
+            <div className="grid sm:grid-cols-2 gap-4 rounded-xl bg-brand-cream border border-brand-border p-4">
+              <div>
+                <p className="text-xs font-semibold text-brand-brown mb-1">Customer</p>
+                <p className="font-bold">{detailQuery.data.order.customer_name}</p>
+                <p className="text-xs text-brand-muted">{detailQuery.data.order.customer_phone}</p>
+                {detailQuery.data.order.customer_email ? (
+                  <p className="text-xs text-brand-muted">{detailQuery.data.order.customer_email}</p>
+                ) : null}
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-brand-brown mb-1">Delivery Address</p>
+                <p className="text-xs text-brand-text leading-relaxed">
+                  {detailQuery.data.order.delivery_address} — PIN {detailQuery.data.order.pincode}
+                </p>
+                <p className="text-xs text-brand-muted mt-1">{detailQuery.data.order.delivery_method_label}</p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-brand-border">
+              <table className="w-full text-xs">
+                <thead className="bg-brand-cream text-brand-brown">
+                  <tr>
+                    <th className="text-left p-2.5">Item</th>
+                    <th className="text-center p-2.5">Qty</th>
+                    <th className="text-right p-2.5">Weight</th>
+                    <th className="text-right p-2.5">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-brand-border">
+                  {detailQuery.data.order.items.map((item) => (
+                    <tr key={item.id}>
+                      <td className="p-2.5">
+                        <p className="font-semibold">{item.product_name_en}</p>
+                        <p className="text-brand-muted">{item.variant_label_en}</p>
+                      </td>
+                      <td className="p-2.5 text-center">{item.quantity}</td>
+                      <td className="p-2.5 text-right">{item.line_weight_kg} kg</td>
+                      <td className="p-2.5 text-right font-semibold">{formatInr(item.line_total_inr)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-wrap justify-between gap-2 text-sm border-t border-brand-border pt-3">
+              <span>Discount: −{formatInr(detailQuery.data.order.discount_inr)}</span>
+              <span>Delivery Fee: {formatInr(detailQuery.data.order.delivery_fee_inr)}</span>
+              <strong className="text-brand-green text-base">
+                Grand Total: {formatInr(detailQuery.data.order.total_inr)}
+              </strong>
+            </div>
+
+            {detailQuery.data.order.history.length > 0 ? (
+              <div className="border-t border-brand-border pt-3">
+                <p className="text-xs font-semibold text-brand-brown mb-2">Status Timeline</p>
+                <ul className="space-y-1.5 text-xs">
+                  {detailQuery.data.order.history.map((h) => (
+                    <li key={h.id} className="flex flex-wrap justify-between gap-2">
+                      <span>
+                        <strong className="uppercase">{h.to_status}</strong> — {h.note || ""}
+                      </span>
+                      <span className="text-brand-muted">{formatDateTime(h.created_at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="no-print flex justify-end gap-2 pt-2">
+              <Button variant="outline" size="sm" onClick={() => window.print()}>
+                <Printer className="h-3.5 w-3.5" /> Print Packing Slip
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-brand-muted">Could not load order details.</p>
+        )}
+      </Modal>
     </div>
   );
 }

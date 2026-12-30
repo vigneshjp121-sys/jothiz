@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, ShoppingCart, MessageCircle } from "lucide-react";
+import { Search, ShoppingCart, MessageCircle, X } from "lucide-react";
 import { useStorefront } from "@/context/StorefrontContext";
 import { buildWhatsAppUrl } from "@/lib/config";
-import { formatInr, safeImagePath, cn } from "@/lib/utils";
+import { formatInr, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/card";
+import { OptimizedPicture } from "@/components/ui/OptimizedPicture";
 
 interface ProductCatalogProps {
   defaultFilter?: "all" | "retail" | "commercial" | "wholesale" | "bulk";
@@ -24,16 +25,17 @@ export function ProductCatalog({
   const { lang, t, products, openVariantPicker } = useStorefront();
   const [filter, setFilter] = useState(defaultFilter);
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
 
   const filtered = useMemo(() => {
+    const q = deferredSearch.toLowerCase().trim();
     return products.filter((p) => {
       const matchCat =
         filter === "all" ||
         p.category === filter ||
         (filter === "bulk" && (p.category === "commercial" || p.category === "wholesale"));
       if (!matchCat) return false;
-      if (!search.trim()) return true;
-      const q = search.toLowerCase().trim();
+      if (!q) return true;
       return (
         p.name_en.toLowerCase().includes(q) ||
         p.name_ta.toLowerCase().includes(q) ||
@@ -41,7 +43,7 @@ export function ProductCatalog({
         p.variants.some((v) => `${v.weight_kg} kg`.includes(q))
       );
     });
-  }, [filter, products, search]);
+  }, [filter, products, deferredSearch]);
 
   const filterButtons: Array<{ key: typeof filter; ta: string; en: string }> = [
     { key: "all", ta: "அனைத்தும்", en: "All Packs" },
@@ -90,15 +92,37 @@ export function ProductCatalog({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("பேக் அளவு தேடு (எ.கா. 30 kg)", "Search packs (e.g. 30 kg)")}
                 aria-label="Search country sugar packs"
-                className="pl-9"
+                className="pl-9 pr-8"
               />
+              {search ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-brand-muted hover:text-brand-text cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}
 
         {filtered.length === 0 ? (
-          <div className="rounded-2xl border border-brand-border bg-white p-10 text-center text-brand-muted">
-            {t("தேடிய பேக் கிடைக்கவில்லை.", "No matching packs found.")}
+          <div className="rounded-2xl border border-brand-border bg-white p-10 text-center space-y-3">
+            <p className="text-brand-muted">
+              {t("தேடிய பேக் கிடைக்கவில்லை.", "No matching packs found.")}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFilter("all");
+                setSearch("");
+              }}
+            >
+              {t("வடிகட்டிகளை அழி", "Clear Filters")}
+            </Button>
           </div>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -120,13 +144,11 @@ export function ProductCatalog({
                   className="group rounded-2xl border border-brand-border bg-white overflow-hidden shadow-[0_2px_10px_rgba(24,51,33,0.05)] hover:shadow-[0_12px_28px_rgba(24,51,33,0.11)] transition-all flex flex-col"
                 >
                   <Link href={`/products/${p.slug}`} className="relative block aspect-[4/3] overflow-hidden bg-brand-cream-alt">
-                    <img
-                      src={safeImagePath(p.image_url)}
+                    <OptimizedPicture
+                      src={p.image_url}
                       alt={title}
                       width={480}
                       height={360}
-                      loading="lazy"
-                      decoding="async"
                       className="h-full w-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                     />
                     <div className="absolute top-3 left-3 flex gap-1.5">

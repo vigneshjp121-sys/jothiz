@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { GALLERY_PHOTOS } from "@/lib/catalog-fallback";
 import { useStorefront } from "@/context/StorefrontContext";
 import { Modal } from "@/components/ui/modal";
+import { OptimizedPicture } from "@/components/ui/OptimizedPicture";
 
 export function GalleryLightbox() {
   const { lang, t } = useStorefront();
@@ -36,13 +37,11 @@ export function GalleryLightbox() {
                 className="group rounded-xl overflow-hidden border border-brand-border bg-white text-left hover:shadow-md transition-shadow cursor-pointer"
               >
                 <div className="aspect-[4/3] overflow-hidden bg-brand-cream">
-                  <img
+                  <OptimizedPicture
                     src={photo.src}
                     alt={cap}
                     width={400}
                     height={300}
-                    loading="lazy"
-                    decoding="async"
                     className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 </div>

@@ -11,7 +11,11 @@ import {
   CartesianGrid,
   Tooltip,
   BarChart,
-  Bar
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  Legend
 } from "recharts";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { apiRequest } from "@/lib/api";
@@ -19,6 +23,7 @@ import { formatInr } from "@/lib/utils";
 import type { AdminDashboardKpis, RevenueSeriesPoint } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export default function AdminOverviewPage() {
   const [range, setRange] = useState<"30d" | "90d" | "12m">("30d");
@@ -43,10 +48,13 @@ export default function AdminOverviewPage() {
 
   const kpis = dashQuery.data?.kpis;
   const series = reportQuery.data?.series || [];
+  const segments = reportQuery.data?.segments || [];
 
   const statusData = kpis
     ? Object.entries(kpis.by_status).map(([status, count]) => ({ status, count }))
     : [];
+
+  const SEGMENT_COLORS = ["#254B32", "#B68B45"];
 
   return (
     <div className="space-y-6">
@@ -74,21 +82,28 @@ export default function AdminOverviewPage() {
       ) : null}
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Total Orders", val: kpis?.total_orders ?? "—" },
-          { label: "Total Sales", val: kpis ? formatInr(kpis.total_sales_inr) : "—" },
-          { label: "Today Revenue", val: kpis ? formatInr(kpis.daily_revenue_inr) : "—" },
-          { label: "Monthly Revenue", val: kpis ? formatInr(kpis.monthly_revenue_inr) : "—" },
-          { label: "Monthly Weight", val: kpis ? `${kpis.monthly_weight_kg} kg` : "—" },
-          { label: "Marketing Spend (Mo)", val: kpis ? formatInr(kpis.monthly_marketing_spend_inr) : "—" },
-          { label: "Est. Profit (Mo)", val: kpis ? formatInr(kpis.monthly_estimated_profit_inr) : "—" },
-          { label: "New Enquiries", val: kpis?.new_enquiries ?? "—" }
-        ].map((c) => (
-          <div key={c.label} className="rounded-2xl border border-brand-border bg-white p-4 shadow-sm">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-muted">{c.label}</p>
-            <p className="text-xl font-bold text-brand-green mt-1.5">{c.val}</p>
-          </div>
-        ))}
+        {dashQuery.isLoading
+          ? Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-brand-border bg-white p-4 shadow-sm space-y-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-7 w-20" />
+              </div>
+            ))
+          : [
+              { label: "Total Orders", val: kpis?.total_orders ?? "—" },
+              { label: "Total Sales", val: kpis ? formatInr(kpis.total_sales_inr) : "—" },
+              { label: "Today Revenue", val: kpis ? formatInr(kpis.daily_revenue_inr) : "—" },
+              { label: "Monthly Revenue", val: kpis ? formatInr(kpis.monthly_revenue_inr) : "—" },
+              { label: "Monthly Weight", val: kpis ? `${kpis.monthly_weight_kg} kg` : "—" },
+              { label: "Marketing Spend (Mo)", val: kpis ? formatInr(kpis.monthly_marketing_spend_inr) : "—" },
+              { label: "Est. Profit (Mo)", val: kpis ? formatInr(kpis.monthly_estimated_profit_inr) : "—" },
+              { label: "New Enquiries", val: kpis?.new_enquiries ?? "—" }
+            ].map((c) => (
+              <div key={c.label} className="rounded-2xl border border-brand-border bg-white p-4 shadow-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-muted">{c.label}</p>
+                <p className="text-xl font-bold text-brand-green mt-1.5">{c.val}</p>
+              </div>
+            ))}
       </div>
 
       {/* Charts */}
@@ -144,6 +159,58 @@ export default function AdminOverviewPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
+        </div>
+      </div>
+
+      {/* Retail vs Wholesale Revenue Segment */}
+      <div className="rounded-2xl border border-brand-border bg-white p-5 shadow-sm grid md:grid-cols-2 gap-6 items-center">
+        <div>
+          <h2 className="font-bold text-brand-green mb-1">Retail vs Wholesale Revenue ({range})</h2>
+          <p className="text-xs text-brand-muted mb-4">
+            Live segment breakdown of non-cancelled orders.
+          </p>
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            {["retail", "wholesale"].map((seg) => {
+              const found = segments.find((s) => s.customer_type === seg);
+              return (
+                <div key={seg} className="rounded-xl border border-brand-border bg-brand-cream/60 p-3.5">
+                  <p className="text-xs font-semibold uppercase text-brand-brown">{seg}</p>
+                  <p className="text-lg font-bold text-brand-green mt-1">
+                    {formatInr(found?.revenue_inr ?? 0)}
+                  </p>
+                  <p className="text-[11px] text-brand-muted">
+                    {found?.orders ?? 0} orders • {found?.weight_kg ?? 0} kg
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="h-52 w-full">
+          {segments.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-xs text-brand-muted">
+              No segment data recorded in this period yet.
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={segments.map((s) => ({ name: s.customer_type, value: s.revenue_inr }))}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius={45}
+                  outerRadius={75}
+                  paddingAngle={4}
+                >
+                  {segments.map((s, idx) => (
+                    <Cell key={s.customer_type} fill={SEGMENT_COLORS[idx % SEGMENT_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </div>
 

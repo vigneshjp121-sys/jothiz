@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { checkoutSchema, type CheckoutFormValues } from "@/lib/schemas";
 import { useStorefront } from "@/context/StorefrontContext";
 import { isZoneEligible } from "@/lib/pricing";
@@ -67,6 +68,75 @@ export function CheckoutModal() {
   const watchedPin = watch("pincode");
   const watchedZone = watch("deliveryZoneCode");
   const selectedZone = deliveryZones.find((z) => z.zone_code === watchedZone) || eligibleZones[0];
+
+  const [serverQuote, setServerQuote] = useState<{
+    appliedRate: number;
+    discount: number;
+    subtotal: number;
+    deliveryFee: number;
+    total: number;
+  } | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+
+  // Live server-verified quote preview (debounced + abortable)
+  useEffect(() => {
+    if (!checkoutOpen || !SITE_CONFIG.apiBaseUrl || cart.length === 0) {
+      setServerQuote(null);
+      return;
+    }
+    const zoneCode = eligibleZones.some((z) => z.zone_code === watchedZone)
+      ? watchedZone
+      : defaultZoneCode;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      setQuoteLoading(true);
+      fetch(`${SITE_CONFIG.apiBaseUrl}/api/cart/quote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          deliveryZoneCode: zoneCode,
+          items: cart.map((i) => ({ variantId: i.variantId, quantity: i.qty }))
+        })
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(
+          (
+            data: {
+              ok?: boolean;
+              quote?: {
+                applied_rate_per_kg_inr: number;
+                discount_inr: number;
+                subtotal_inr: number;
+                delivery_fee_inr: number;
+                total_inr: number;
+              };
+            } | null
+          ) => {
+            if (data?.ok && data.quote) {
+              setServerQuote({
+                appliedRate: data.quote.applied_rate_per_kg_inr,
+                discount: data.quote.discount_inr,
+                subtotal: data.quote.subtotal_inr,
+                deliveryFee: data.quote.delivery_fee_inr,
+                total: data.quote.total_inr
+              });
+            }
+          }
+        )
+        .catch(() => {
+          // keep client preview on abort or network issue
+        })
+        .finally(() => {
+          if (!ctrl.signal.aborted) setQuoteLoading(false);
+        });
+    }, 220);
+
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [cart, checkoutOpen, defaultZoneCode, eligibleZones, watchedZone]);
 
   function checkPin() {
     const pin = (watchedPin || "").replace(/\D/g, "");
@@ -252,23 +322,43 @@ export function CheckoutModal() {
       maxWidthClass="max-w-xl"
     >
       <div className="rounded-xl bg-brand-cream border border-brand-border p-3.5 mb-4 space-y-1.5 text-sm">
+        <div className="flex items-center justify-between text-[11px] font-semibold pb-1 border-b border-brand-border/60">
+          <span className="text-brand-brown">{t("விலை சுருக்கம்", "Order Summary")}</span>
+          {quoteLoading ? (
+            <span className="inline-flex items-center gap-1 text-brand-muted">
+              <Loader2 className="h-3 w-3 animate-spin" /> Verifying...
+            </span>
+          ) : serverQuote ? (
+            <span className="inline-flex items-center gap-1 text-whatsapp">
+              <CheckCircle2 className="h-3 w-3" /> Server-Verified
+            </span>
+          ) : (
+            <span className="text-brand-muted">Estimate</span>
+          )}
+        </div>
         <div className="flex justify-between">
           <span className="text-brand-muted">{t("மொத்த எடை", "Total Weight")}</span>
           <strong>{cartSummary.totalWeightKg} kg</strong>
         </div>
         <div className="flex justify-between">
           <span className="text-brand-muted">{t("விலை அடுக்கு", "Applied Tier Rate")}</span>
-          <strong>₹{cartSummary.tier?.rate_per_kg_inr ?? 75}/kg</strong>
+          <strong>₹{serverQuote?.appliedRate ?? cartSummary.tier?.rate_per_kg_inr ?? 75}/kg</strong>
         </div>
-        {cartSummary.discount > 0 ? (
+        {(serverQuote?.discount ?? cartSummary.discount) > 0 ? (
           <div className="flex justify-between text-whatsapp font-semibold">
             <span>{t("மொத்த தள்ளுபடி", "Bulk Discount")}</span>
-            <span>−{formatInr(cartSummary.discount)}</span>
+            <span>−{formatInr(serverQuote?.discount ?? cartSummary.discount)}</span>
+          </div>
+        ) : null}
+        {serverQuote && serverQuote.deliveryFee > 0 ? (
+          <div className="flex justify-between">
+            <span className="text-brand-muted">{t("டெலிவரி கட்டணம்", "Delivery Fee")}</span>
+            <span>{formatInr(serverQuote.deliveryFee)}</span>
           </div>
         ) : null}
         <div className="flex justify-between text-base font-bold text-brand-green pt-1.5 border-t border-brand-border">
-          <span>{t("சர்க்கரை தொகை", "Estimated Sugar Total")}</span>
-          <span>{formatInr(cartSummary.subtotal)}</span>
+          <span>{t("சர்க்கரை தொகை", "Estimated Total")}</span>
+          <span>{formatInr(serverQuote?.total ?? cartSummary.subtotal)}</span>
         </div>
       </div>
 

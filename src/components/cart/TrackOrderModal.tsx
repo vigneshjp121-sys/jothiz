@@ -12,6 +12,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { OrderStatusStepper } from "@/components/storefront/OrderStatusStepper";
 
 export function TrackOrderForm() {
   const { t } = useStorefront();
@@ -100,11 +101,12 @@ export function TrackOrderForm() {
       ) : null}
 
       {result ? (
-        <div className="rounded-xl border border-brand-border bg-brand-cream p-4 space-y-2.5 text-sm">
+        <div className="rounded-xl border border-brand-border bg-brand-cream p-4 space-y-3 text-sm">
           <div className="flex items-center justify-between gap-2">
             <strong className="text-brand-green">{result.order_ref}</strong>
-            <Badge variant="gold" className="uppercase">{result.status}</Badge>
+            <Badge variant={result.status === "cancelled" ? "danger" : "gold"} className="uppercase">{result.status}</Badge>
           </div>
+          <OrderStatusStepper status={result.status} />
           <p className="text-brand-muted">
             {result.delivery_method_label} • {result.total_weight_kg} kg •{" "}
             <strong className="text-brand-text">{formatInr(result.total_inr)}</strong>

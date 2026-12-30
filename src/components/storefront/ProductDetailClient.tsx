@@ -6,9 +6,10 @@ import { ArrowLeft, MessageCircle, Scale, ShoppingCart, Truck } from "lucide-rea
 import type { Product } from "@/types";
 import { useStorefront } from "@/context/StorefrontContext";
 import { buildWhatsAppUrl } from "@/lib/config";
-import { cn, formatInr, safeImagePath } from "@/lib/utils";
+import { cn, formatInr } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { OptimizedPicture } from "@/components/ui/OptimizedPicture";
 
 export function ProductDetailClient({ product }: { product: Product }) {
   const { lang, t, addToCart, replaceCartAndCheckout } = useStorefront();
@@ -31,11 +32,12 @@ export function ProductDetailClient({ product }: { product: Product }) {
 
         <div className="grid lg:grid-cols-2 gap-10 items-start">
           <div className="rounded-3xl overflow-hidden border border-brand-border bg-white shadow-sm">
-            <img
-              src={safeImagePath(variant.image_url || product.image_url)}
+            <OptimizedPicture
+              src={variant.image_url || product.image_url}
               alt={title}
               width={640}
               height={480}
+              priority
               className="w-full h-auto object-cover"
             />
           </div>
