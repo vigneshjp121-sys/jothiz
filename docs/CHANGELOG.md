@@ -1,26 +1,26 @@
-# Changelog — JOTHIZ Website Enhancement
+# JOTHIZ — Changelog
 
-## [2.0.0] — 2026-12-29 (Local Development Build — Not Yet Deployed)
+## [2.0.0] — 2026-12-30 (`feature/react-migration`)
 ### Added
-- Cloudflare D1 schema (`migrations/0001_initial_schema.sql`) and verified seed data (`migrations/0002_seed_data.sql`).
-- Cloudflare Worker REST API (`worker/`) with server-side pricing, idempotent order creation, PBKDF2 auth, RBAC, rate limiting, audit logs, CSV export, and blog CMS.
-- Responsive Admin Dashboard (`admin/`).
-- Centralized public configuration (`config.js`) and consent-aware analytics/Meta Pixel module (`analytics.js`).
-- New SEO/AEO pages: `country-sugar.html`, `retail.html`, `about-us.html`, `delivery-policy.html`, `privacy-policy.html`, `terms.html`, `404.html`, `blog/index.html`, `blog/article.html`.
-- Cloudflare Pages `_headers`, `_redirects`, `scripts/build.mjs`, `scripts/hash-password.mjs`, and `tests/worker-logic.test.mjs`.
-- Complete 15-file documentation suite in `docs/`.
+- Complete migration to **Next.js 15 App Router (`output: "export"`)**, **React 19**, **TypeScript (strict mode)**, **Tailwind CSS v4**, shadcn/ui-style primitives, Lucide React, React Hook Form + Zod, TanStack Query, and Recharts.
+- Static product detail pages (`/products/[slug]`), static bilingual blog pages (`/blog/[slug]`) with dynamic fallback (`/blog/article`), `/faq` with `FAQPage` schema, and `/track-order`.
+- Multi-page React Admin Dashboard (`/admin/**`) with live Recharts revenue/profit & order-status charts, searchable/filterable orders, products/inventory & ledger viewer, pricing tiers, customers directory + CSV exports, enquiries workflow, delivery zones manager, marketing expenses logger, Blog CMS (edit/delete), and audit logs.
+- Additive D1 migration `migrations/0003_enhancements.sql` (9 new indexes + default settings).
+- Build-time image optimizer `scripts/optimize-images.mjs` (Sharp → WebP & AVIF).
+- Vitest frontend test suite (`tests/pricing.test.ts`), Playwright E2E smoke tests (`tests/e2e/smoke.spec.ts`), sanitized `.env.example` & `worker/.dev.vars.example`.
+- Complete documentation suite (`PROJECT_ANALYSIS.md`, `REACT_MIGRATION_PLAN.md`, `LOCAL_SETUP.md`, `GITHUB_MIGRATION_GUIDE.md`, plus updated architecture/API/DB/security/SEO/deployment/rollback docs).
 
-### Changed
-- Redesigned UI/UX with approved palette (`#254B32`, `#B68B45`, `#FAF6EB`, `#593B28`) and typography (`Poppins` + `Noto Sans Tamil`).
-- Replaced client-only misleading bulk-tier banner with real automatic quantity-based discounts across cart and checkout.
-- Replaced hardcoded unverified testimonials and removed unsupported "GI Tagged", "100% Organic", and "Stop Toxic White Sugar" claims.
-- Updated `sitemap.xml` and `robots.txt` to clean canonical URLs.
+### Security & Backend Hardening
+- Wired `SESSION_COOKIE_DOMAIN` in `worker/src/lib/auth.js` for same-site subdomain `HttpOnly; SameSite=Lax; Secure` cookies.
+- Upgraded `checkRateLimit()` to atomic `INSERT ... ON CONFLICT DO UPDATE ... RETURNING count` (fail-closed on login).
+- Added CSRF `Origin` check (`isValidMutationOrigin()`) for state-changing requests.
+- Added atomic conditional inventory reservation & duplicate-guarded restock on order cancellation.
+- Enforced delivery zone `min_weight_kg` / `max_weight_kg` bounds server-side and in checkout UI.
+- Added optional reCAPTCHA v3 verification on `/api/orders`.
+- Centralized JSON body error mapping (`400`/`413`/`415`) across all admin routes.
+- Switched admin CSV exports from `window.open()` to authenticated `fetch()` Blob downloads.
+- Replaced handwritten inline `<script>` tags in blog pages with `SafeMarkdown` React JSX renderer.
+- Removed misleading `"shippingRate": "0"` from homepage JSON-LD.
 
-### Fixed
-- DOM XSS vulnerability in order tracking (`escapeHtml()`).
-- Sticky mobile WhatsApp button CSS class mismatch (`.btn-whatsapp-sticky`).
-- Language persistence across pages (`localStorage` + `?lang=`).
-- Duplicate order submission protection (idempotency key + submit lock).
-- Compliant reCAPTCHA v3 lazy-loading & privacy notice (removed hidden badge CSS).
-- Proper GTM/GA4 initialization with Consent Mode v2.
-- Safe `try/catch` around `localStorage` JSON parsing.
+## [1.0.0] — 2026-12-29 (`jothiz-website-upgrade`)
+- Initial static vanilla HTML/CSS/JS redesign + Cloudflare Worker + D1 schema.

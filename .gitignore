@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+worker/node_modules/
+.pnp
+.pnp.js
+
+# Next.js build output
+.next/
+out/
+dist/
+build/
+
+# Environment variables & secrets (NEVER commit real credentials)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+worker/.dev.vars
+*.pem
+*.key
+
+# Cloudflare / Wrangler local state & D1 databases
+.wrangler/
+worker/.wrangler/
+backups/
+
+# Logs & testing artifacts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+test-results/
+playwright-report/
+coverage/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Temporary / duplicate archives
+*.zip
+extracted_images/
+images/marketing/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts

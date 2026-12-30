@@ -1,26 +1,42 @@
 /**
- * Standardized API response helpers with strict OWASP security headers.
+ * Standardized API response helpers with strict OWASP security headers & CSRF origin guard.
  */
 
-export function getCorsOrigin(request, env) {
-  const origin = request.headers.get("Origin");
-  if (!origin) return null;
-
-  const allowed = (env.ALLOWED_ORIGINS || "https://jothiz.com,https://www.jothiz.com")
+export function getAllowedOrigins(env) {
+  return (env.ALLOWED_ORIGINS || "https://jothiz.com,https://www.jothiz.com")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+}
 
-  if (allowed.includes(origin)) return origin;
-
-  // Allow localhost only when ENVIRONMENT === 'development'
+export function isOriginAllowed(origin, env) {
+  if (!origin) return false;
+  if (getAllowedOrigins(env).includes(origin)) return true;
   if (
     env.ENVIRONMENT === "development" &&
     /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
   ) {
-    return origin;
+    return true;
   }
-  return null;
+  return false;
+}
+
+export function getCorsOrigin(request, env) {
+  const origin = request.headers.get("Origin");
+  if (!origin) return null;
+  return isOriginAllowed(origin, env) ? origin : null;
+}
+
+/**
+ * CSRF protection for state-changing requests:
+ * if a browser sends an Origin header, it must match an explicitly allowed origin.
+ */
+export function isValidMutationOrigin(request, env) {
+  const method = request.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
+  const origin = request.headers.get("Origin");
+  if (!origin) return true; // Non-browser API clients (curl/tests) do not send Origin
+  return isOriginAllowed(origin, env);
 }
 
 export function buildSecurityHeaders(request, env, extra = {}) {

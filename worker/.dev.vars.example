@@ -1,0 +1,12 @@
+# JOTHIZ Cloudflare Worker — Local Secrets Example
+# Copy to `worker/.dev.vars` for local `wrangler dev --local`.
+# NEVER commit `worker/.dev.vars` to Git!
+# In staging/production, set via: npx wrangler secret put <NAME>
+
+ENVIRONMENT=development
+ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+SESSION_COOKIE_DOMAIN=
+RECAPTCHA_SECRET_KEY=
+META_PIXEL_ID=
+META_CAPI_ACCESS_TOKEN=
+NOTIFICATION_WEBHOOK_URL=

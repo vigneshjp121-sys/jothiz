@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-brand-green: #254b32;
+  --color-brand-green-dark: #183321;
+  --color-brand-green-soft: #e9efea;
+  --color-brand-gold: #b68b45;
+  --color-brand-gold-dark: #8f6a2e;
+  --color-brand-gold-soft: #f4ecda;
+  --color-brand-cream: #faf6eb;
+  --color-brand-cream-alt: #f2ebda;
+  --color-brand-brown: #593b28;
+  --color-brand-border: #dfd8c8;
+  --color-brand-text: #222623;
+  --color-brand-muted: #525954;
+  --color-whatsapp: #1a8754;
+  --color-whatsapp-bright: #25d366;
+
+  --font-sans: var(--font-poppins), var(--font-noto-tamil), system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --green: #254b32;
+  --green-dark: #183321;
+  --green-soft: #e9efea;
+  --gold: #b68b45;
+  --gold-dark: #8f6a2e;
+  --gold-soft: #f4ecda;
+  --cream: #faf6eb;
+  --cream-alt: #f2ebda;
+  --brown: #593b28;
+  --text: #222623;
+  --text-muted: #525954;
+  --border: #dfd8c8;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--cream);
+  color: var(--text);
+  font-family: var(--font-poppins), var(--font-noto-tamil), system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+:lang(ta) {
+  line-height: 1.72;
+}
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 9999;
+  background: var(--green);
+  color: #ffffff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print,
+  header,
+  footer,
+  .utility-bar,
+  .mobile-sticky-wa,
+  .consent-banner {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

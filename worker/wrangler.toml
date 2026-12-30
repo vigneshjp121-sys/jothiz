@@ -13,9 +13,25 @@ migrations_dir = "../migrations"
 [vars]
 ALLOWED_ORIGINS = "https://jothiz.com,https://www.jothiz.com"
 ENVIRONMENT = "production"
+# Set ".jothiz.com" after binding custom domain api.jothiz.com so HttpOnly SameSite=Lax cookies work across subdomains
+SESSION_COOKIE_DOMAIN = ".jothiz.com"
+
+# Staging environment (separate D1 DB recommended)
+[env.staging]
+name = "jothiz-api-staging"
+[env.staging.vars]
+ALLOWED_ORIGINS = "https://staging.jothiz-web.pages.dev"
+ENVIRONMENT = "staging"
+SESSION_COOKIE_DOMAIN = ""
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "jothiz-db-staging"
+database_id = "REPLACE_WITH_STAGING_D1_DATABASE_ID"
+migrations_dir = "../migrations"
+
 # Set secrets via `npx wrangler secret put <NAME>`:
 # - RECAPTCHA_SECRET_KEY (optional; enables server-side reCAPTCHA v3 verification)
 # - META_CAPI_ACCESS_TOKEN (optional; enables Meta Conversions API forwarding)
 # - META_PIXEL_ID (optional; paired with META_CAPI_ACCESS_TOKEN)
 # - NOTIFICATION_WEBHOOK_URL (optional; order alert webhook)
-# - SESSION_COOKIE_DOMAIN (optional; defaults to current Worker host)

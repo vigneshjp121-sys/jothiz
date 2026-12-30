@@ -1,34 +1,30 @@
-# JOTHIZ — Backup & Rollback Guide
+# JOTHIZ — Rollback Guide
 
-## Verified Local Pre-Change Backup
-- Path: `C:\Users\jpvk\.gemini\antigravity\brain\c8751244-9fde-4578-a033-f2c2479de329\scratch\jothiz-backup-2026-12-29`
-- Contains the exact original 12 root items from before Phase 2 edits.
+## 1. Local Code Rollback
+- Full pre-migration backup snapshot (including `.git`):
+  `C:\Users\jpvk\.gemini\antigravity\brain\a083a53c-a7f8-4426-8185-7b06218ce255\scratch\jothiz-github-backup-2026-12-30`
+- Switch back to previous vanilla codebase anytime without losing commits:
+  ```powershell
+  git checkout jothiz-website-upgrade
+  ```
+- Live `jothiz.com` remains untouched during all local development.
 
-## Initializing Git Version Control (Recommended Once Git Is Installed)
-```bash
-git init
-git checkout -b develop
-git add .
-git commit -m "chore: initial JOTHIZ Pages + Worker + D1 enhancement"
-```
+## 2. Cloudflare Pages Rollback (After Go-Live)
+1. Open **Cloudflare Dashboard → Workers & Pages → jothiz-web → Deployments**.
+2. Locate the previous healthy deployment.
+3. Click **⋯ → Rollback to this deployment** (takes effect globally in seconds).
 
-## Frontend Rollback (Cloudflare Pages)
-1. Cloudflare Dashboard → Workers & Pages → `jothiz-web` → Deployments.
-2. Select the last known-good deployment → **Rollback to this deployment**.
-3. If rolling back to the original static site, restore files from the backup folder above and redeploy.
-
-## Worker API Rollback
-```bash
+## 3. Cloudflare Worker Rollback
+```powershell
 cd worker
-npx wrangler deployments list
-npx wrangler rollback
+npx.cmd wrangler deployments list
+npx.cmd wrangler rollback <DEPLOYMENT_VERSION_ID>
 ```
 
-## D1 Database Backup & Recovery
-```bash
+## 4. Cloudflare D1 Database Restore
+Before applying any remote migration, always export a backup:
+```powershell
 cd worker
-npm run db:backup:prod
-# Or restore from Cloudflare D1 Time Travel (free 7-day point-in-time recovery on free tier / 30-day on paid):
-npx wrangler d1 time-travel restore jothiz-db --timestamp="2026-12-29T12:00:00Z"
+npm.cmd run db:backup:prod
 ```
-Never run destructive `DROP TABLE` statements on production D1 without exporting a fresh SQL dump first.
+All migrations in `0003_enhancements.sql` are strictly **additive** (indexes + `INSERT OR IGNORE` settings), so reverting Worker or frontend code does not break the schema.

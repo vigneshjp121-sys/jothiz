@@ -1,40 +1,28 @@
 # JOTHIZ — Test & Verification Report
 
-**Test Date:** 29 December 2026
+**Test Date:** 30 December 2026  
+**Environment:** Windows PowerShell 5.1, Node.js `v26.15.1`, npm `11.21.3`, Wrangler `3.114.17` (local D1), Next.js `15.5.31`  
+**Branch:** `feature/react-migration`
 
-## Environment Availability
-- **Installed:** PowerShell 5.1, Google Chrome, Microsoft Edge.
-- **Not installed here:** `node`, `npm`, `git`, `python`, `wrangler`, `cwebp`.
+## Executed Automated Tests & Checks (Actual Results)
+| Suite / Check | Command | Result | Details |
+| :--- | :--- | :--- | :--- |
+| Worker Unit Tests | `npm.cmd run test:worker` | **PASS** | 6/6 passed (196.7 ms): tier discounts (5×10kg = ₹3,150), invalid variant/qty rejection, tampered price ignored, phone/PIN/email/XSS validation, PBKDF2 roundtrip, CSV formula neutralization |
+| Frontend Unit Tests | `npm.cmd run test:unit` | **PASS** | 6/6 passed (517 ms): cart summary pricing mirror, MOQ check, delivery zone min/max bounds, Zod checkout/track/enquiry schemas |
+| TypeScript Strict Check | `npm.cmd run typecheck` | **PASS** | 0 errors (`strict: true`, `noUncheckedIndexedAccess: true`) |
+| ESLint | `npm.cmd run lint` | **PASS** | 0 errors, 0 warnings |
+| Image Optimization | `npm.cmd run optimize:images` | **PASS** | 11/11 active images converted to WebP & AVIF (423.5 KB WebP savings) |
+| Local D1 Migrations | `wrangler d1 migrations apply jothiz-db --local` | **PASS** | 3/3 applied (`0001`: 38 cmds, `0002`: 7 cmds, `0003`: 11 cmds) |
+| Next.js Static Export | `npm.cmd run build` | **PASS** | 37/37 static pages exported to `out/` (`sitemap.xml`, `robots.txt`, `404.html`, 6 `/products/[slug]`, 3 `/blog/[slug]`, 10 `/admin/*`) |
+| Live Worker API Smoke Test | `node scripts/smoke-test-api.mjs` | **PASS** | 9/9 passed: health + headers, catalog, 5×10kg quote (₹3,150), zone min-weight guard (400), idempotent order + tamper ignore, track order phone privacy (404/200), unauth admin (401), CSRF origin guard (403), malformed JSON (400). Smoke test order deleted afterward. |
+| Dependency Security Audit (Worker) | `cd worker && npm.cmd audit --omit=dev` | **PASS** | **0 vulnerabilities** |
+| Dependency Security Audit (Root) | `npm.cmd audit --omit=dev` | **WARN** | 4 advisories (`postcss` via `next@15`, `sharp`, `zod@3`); fixes are major-version breaking upgrades tracked for post-migration review |
 
-## Executed Checks (Actual Results)
-| Check | Result |
-| :--- | :--- |
-| Pre-edit backup created outside web root | **PASS** — 12 top-level items copied |
-| Unverified claims scan (`GI Tagged`, `GI Tag`, `100% Organic`, `Toxic White Sugar`, `Karthik Raja`, `Venkatesan`, `grecaptcha-badge`) | **PASS** — 0 hits (only real street landmark `Muthukumarasamy Temple` matched substring `Muthukumar`) |
-| `sitemap.xml` well-formed XML validation | **PASS** — Valid XML, 10 canonical URLs |
-| JSON-LD structured data parsing (`ConvertFrom-Json`) | **PASS** — 6/6 blocks valid (`index.html`, `country-sugar.html`, `retail.html`, `wholesale.html`, `about-us.html`, `contact.html`) |
-| Internal links & asset path resolution across all HTML files | **PASS** — 0 broken paths |
-| JavaScript brace/paren balance check (17 files) | **PASS** — 16 exact matches; `scripts/build.mjs` differs by 2 `}` characters inside regex literals in `minifyCss()` |
-| Documentation deliverables count | **PASS** — 15/15 `.md` files created in `docs/` |
-| `node --test tests/worker-logic.test.mjs` | **PENDING** — Node.js not installed in this local environment |
-| Lighthouse / PageSpeed Insights | **PENDING** — Run after staging deployment |
-
-## Prepared Automated Test Suite
-- [tests/worker-logic.test.mjs](../tests/worker-logic.test.mjs): Tests automatic tier discounts (5 × 10 kg = ₹3,150), tampered price rejection, invalid variant/qty rejection, Indian phone/PIN/email validation, XSS stripping, PBKDF2 hash/verify roundtrip, and CSV formula injection neutralization.
-- Run locally once Node.js 18+ is installed:
-  ```bash
-  node --test tests/worker-logic.test.mjs
-  ```
-
-## Manual QA Checklist (Run on Staging Before Production Go-Live)
-- [ ] Mobile responsive layout at 360px, 390px, 768px, 1280px (Chrome DevTools).
-- [ ] Sticky WhatsApp button visible & green on mobile (`360×740`).
-- [ ] Add 5 × 10 kg packs → cart shows ₹3,500 base, −₹350 bulk discount, ₹3,150 total (₹63/kg).
-- [ ] Attempt < 5 kg order → blocked both client-side and by Worker API (`BELOW_MOQ`).
-- [ ] Double-click checkout submit → single order created (idempotency key).
-- [ ] Order tracking with wrong phone number → rejected (404).
-- [ ] Tamil ↔ English switch persists across `/`, `/wholesale`, `/about-us`, `/contact`.
-- [ ] Admin login lockout after 5 bad passwords; unauthorized `/api/admin/orders` returns 401.
-- [ ] Consent banner declines/accepts GA4 + Meta Pixel properly; zero PII in `dataLayer`.
-- [ ] Google Rich Results Test & Schema.org validator pass with zero errors.
-- [ ] Lighthouse Mobile Performance / Accessibility / Best Practices / SEO measured.
+## Unexecuted Checks (Pending)
+| Check | Status | Notes |
+| :--- | :--- | :--- |
+| Playwright E2E Suite (`npm.cmd run test:e2e`) | **PENDING** | Spec created at `tests/e2e/smoke.spec.ts`. Run after installing Chromium browser binary (`npx.cmd playwright install chromium`) and starting local servers. |
+| Authenticated Admin E2E (login, lockout, CSV blob, blog CRUD, cancel restock) | **PENDING** | Create local owner account per `docs/LOCAL_SETUP.md` and run manual/Playwright QA. |
+| Lighthouse Mobile / Desktop Audit | **PENDING** | Run on staging URL or local static preview of `out/`. |
+| Google Rich Results Test / Schema Validator | **PENDING** | Run after staging deployment. |
+| Cross-browser QA (Safari/Firefox/Chrome mobile) | **PENDING** | Manual QA before production cutover. |

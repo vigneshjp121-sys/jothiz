@@ -1,6 +1,6 @@
 /**
  * Public storefront REST endpoints.
- * Strict server-side validation, rate limiting, parameterized SQL, zero PII leaks.
+ * Strict server-side validation, atomic rate limiting, parameterized SQL, zero PII leaks.
  */
 
 import { jsonResponse, errorResponse } from "../lib/response.js";
@@ -16,6 +16,16 @@ import {
 import { generateOrderRef, sha256Hex } from "../lib/crypto.js";
 import { computeOrderQuote } from "../lib/pricing.js";
 import { checkRateLimit, writeAuditLog } from "../lib/db.js";
+
+function mapBodyError(request, env, err) {
+  if (err?.message === "UNSUPPORTED_MEDIA_TYPE") {
+    return errorResponse(request, env, "Content-Type must be application/json.", 415, "UNSUPPORTED_MEDIA_TYPE");
+  }
+  if (err?.message === "PAYLOAD_TOO_LARGE") {
+    return errorResponse(request, env, "Request payload is too large.", 413, "PAYLOAD_TOO_LARGE");
+  }
+  return errorResponse(request, env, "Invalid JSON payload.", 400, "INVALID_JSON");
+}
 
 export async function handlePublicCatalog(request, env) {
   const productsRes = await env.DB.prepare(
@@ -42,11 +52,17 @@ export async function handlePublicCatalog(request, env) {
   ).all();
 
   const zonesRes = await env.DB.prepare(
-    `SELECT zone_code, label_ta, label_en, min_weight_kg, max_weight_kg,
+    `SELECT id, zone_code, label_ta, label_en, min_weight_kg, max_weight_kg,
             flat_fee_paise, per_kg_fee_paise, fee_note_ta, fee_note_en
      FROM delivery_zones
-     WHERE is_active = 1`
+     WHERE is_active = 1
+     ORDER BY id ASC`
   ).all();
+
+  const enforceRow = await env.DB.prepare(
+    "SELECT setting_value FROM site_settings WHERE setting_key = 'enforce_inventory_on_order' LIMIT 1"
+  ).first();
+  const enforceInventory = enforceRow?.setting_value === "1";
 
   const variantsByProduct = new Map();
   for (const v of variantsRes.results || []) {
@@ -65,7 +81,8 @@ export async function handlePublicCatalog(request, env) {
 
   const products = (productsRes.results || []).map((p) => ({
     ...p,
-    in_stock: p.stock_kg > 0,
+    // When inventory enforcement is off (stock not yet entered), treat active products as available
+    in_stock: enforceInventory ? p.stock_kg > 0 : true,
     variants: variantsByProduct.get(p.id) || []
   }));
 
@@ -74,6 +91,7 @@ export async function handlePublicCatalog(request, env) {
     env,
     {
       ok: true,
+      enforce_inventory: enforceInventory,
       products,
       pricing_tiers: (tiersRes.results || []).map((t) => ({
         ...t,
@@ -110,7 +128,7 @@ export async function handlePublicBlogList(request, env) {
   let stmt;
   if (lang === "en" || lang === "ta") {
     stmt = env.DB.prepare(
-      `SELECT slug, lang, title, meta_description, excerpt, category, author_name, published_at
+      `SELECT slug, lang, title, meta_description, excerpt, category, author_name, published_at, updated_at
        FROM blog_posts
        WHERE is_published = 1 AND lang = ?
        ORDER BY published_at DESC, id DESC
@@ -118,7 +136,7 @@ export async function handlePublicBlogList(request, env) {
     ).bind(lang);
   } else {
     stmt = env.DB.prepare(
-      `SELECT slug, lang, title, meta_description, excerpt, category, author_name, published_at
+      `SELECT slug, lang, title, meta_description, excerpt, category, author_name, published_at, updated_at
        FROM blog_posts
        WHERE is_published = 1
        ORDER BY published_at DESC, id DESC
@@ -164,17 +182,18 @@ export async function handleQuoteCart(request, env) {
   try {
     body = await readJsonBody(request, 16384);
   } catch (err) {
-    return errorResponse(request, env, "Invalid JSON payload.", 400, err.message);
+    return mapBodyError(request, env, err);
   }
 
-  const zoneCode = cleanText(body.deliveryZoneCode || "lorry_parcel", 40);
-  const data = await loadPricingContext(env, zoneCode);
+  const zoneCode = cleanText(body.deliveryZoneCode || "", 40);
+  const data = await loadPricingContext(env, zoneCode || "farm_pickup");
   const quote = computeOrderQuote({
     requestedItems: body.items,
     dbVariants: data.variants,
     dbTiers: data.tiers,
-    dbZone: data.zone,
-    minOrderWeightKg: data.minOrderWeightKg
+    dbZone: zoneCode ? data.zone : null,
+    minOrderWeightKg: data.minOrderWeightKg,
+    enforceZoneBounds: Boolean(zoneCode && data.zone)
   });
 
   if (!quote.ok) {
@@ -183,7 +202,7 @@ export async function handleQuoteCart(request, env) {
 
   return jsonResponse(request, env, {
     ok: true,
-    quote: formatPublicQuote(quote, data.zone)
+    quote: formatPublicQuote(quote, zoneCode ? data.zone : null)
   });
 }
 
@@ -201,11 +220,11 @@ async function loadPricingContext(env, zoneCode) {
     "SELECT tier_name, min_weight_kg, max_weight_kg, rate_per_kg_paise FROM pricing_tiers WHERE is_active = 1"
   ).all();
 
-  const zone = await env.DB.prepare(
-    "SELECT * FROM delivery_zones WHERE zone_code = ? AND is_active = 1 LIMIT 1"
-  )
-    .bind(zoneCode)
-    .first();
+  const zone = zoneCode
+    ? await env.DB.prepare("SELECT * FROM delivery_zones WHERE zone_code = ? AND is_active = 1 LIMIT 1")
+        .bind(zoneCode)
+        .first()
+    : null;
 
   const moqRow = await env.DB.prepare(
     "SELECT setting_value FROM site_settings WHERE setting_key = 'min_order_weight_kg' LIMIT 1"
@@ -253,6 +272,20 @@ function formatPublicQuote(quote, zone) {
   };
 }
 
+function formatDuplicateOrder(existing) {
+  return {
+    order_ref: existing.order_ref,
+    status: existing.status,
+    total_weight_kg: existing.total_weight_kg,
+    applied_rate_per_kg_inr: existing.applied_rate_per_kg_paise / 100,
+    discount_inr: existing.discount_paise / 100,
+    subtotal_inr: existing.subtotal_paise / 100,
+    delivery_fee_inr: existing.delivery_fee_paise / 100,
+    total_inr: existing.total_paise / 100,
+    created_at: existing.created_at
+  };
+}
+
 export async function handleCreateOrder(request, env) {
   const limit = await checkRateLimit(env, request, "create_order", 10, 600);
   if (!limit.allowed) {
@@ -263,12 +296,18 @@ export async function handleCreateOrder(request, env) {
   try {
     body = await readJsonBody(request, 32768);
   } catch (err) {
-    return errorResponse(request, env, "Invalid request body.", 400, err.message);
+    return mapBodyError(request, env, err);
   }
 
   // Honeypot spam trap
   if (body.company && String(body.company).trim() !== "") {
     return errorResponse(request, env, "Submission rejected.", 400, "BOT_DETECTED");
+  }
+
+  // Optional server-side reCAPTCHA v3 verification when RECAPTCHA_SECRET_KEY is configured
+  const captcha = await verifyRecaptchaIfConfigured(body.recaptchaToken, env);
+  if (!captcha.ok) {
+    return errorResponse(request, env, "Bot verification failed. Please retry.", 403, "RECAPTCHA_FAILED");
   }
 
   const headerIdemp = request.headers.get("Idempotency-Key") || body.idempotencyKey || "";
@@ -279,7 +318,9 @@ export async function handleCreateOrder(request, env) {
 
   // Check duplicate submission first
   const existing = await env.DB.prepare(
-    "SELECT order_ref, status, total_paise, total_weight_kg, discount_paise, subtotal_paise, delivery_fee_paise, applied_rate_per_kg_paise, created_at FROM orders WHERE idempotency_key = ? LIMIT 1"
+    `SELECT order_ref, status, total_paise, total_weight_kg, discount_paise, subtotal_paise,
+            delivery_fee_paise, applied_rate_per_kg_paise, created_at
+     FROM orders WHERE idempotency_key = ? LIMIT 1`
   )
     .bind(idempotencyKey)
     .first();
@@ -288,17 +329,7 @@ export async function handleCreateOrder(request, env) {
     return jsonResponse(request, env, {
       ok: true,
       duplicate: true,
-      order: {
-        order_ref: existing.order_ref,
-        status: existing.status,
-        total_weight_kg: existing.total_weight_kg,
-        applied_rate_per_kg_inr: existing.applied_rate_per_kg_paise / 100,
-        discount_inr: existing.discount_paise / 100,
-        subtotal_inr: existing.subtotal_paise / 100,
-        delivery_fee_inr: existing.delivery_fee_paise / 100,
-        total_inr: existing.total_paise / 100,
-        created_at: existing.created_at
-      }
+      order: formatDuplicateOrder(existing)
     });
   }
 
@@ -331,32 +362,49 @@ export async function handleCreateOrder(request, env) {
     dbVariants: ctx.variants,
     dbTiers: ctx.tiers,
     dbZone: ctx.zone,
-    minOrderWeightKg: ctx.minOrderWeightKg
+    minOrderWeightKg: ctx.minOrderWeightKg,
+    enforceZoneBounds: true
   });
   if (!quote.ok) return errorResponse(request, env, quote.message, 400, quote.code);
 
-  // Enforce inventory when owner enables stock tracking
+  const nowIso = new Date().toISOString();
+  const neededByProduct = new Map();
   if (ctx.enforceInventory) {
-    const neededByProduct = new Map();
     for (const item of quote.items) {
-      neededByProduct.set(item.productId, (neededByProduct.get(item.productId) || 0) + item.lineWeightKg);
+      neededByProduct.set(item.productId, Number(((neededByProduct.get(item.productId) || 0) + item.lineWeightKg).toFixed(3)));
     }
-    for (const item of quote.items) {
-      const needed = neededByProduct.get(item.productId);
-      if (item.stockKg < needed) {
+    // Atomic conditional stock reservation to prevent race-condition overselling
+    const reserved = [];
+    for (const [productId, needed] of neededByProduct.entries()) {
+      const upd = await env.DB.prepare(
+        "UPDATE products SET stock_kg = ROUND(stock_kg - ?, 3), updated_at = ? WHERE id = ? AND stock_kg >= ?"
+      )
+        .bind(needed, nowIso, productId, needed)
+        .run();
+      if (!upd.meta?.changes) {
+        // Roll back previously reserved rows
+        for (const prev of reserved) {
+          await env.DB.prepare(
+            "UPDATE products SET stock_kg = ROUND(stock_kg + ?, 3), updated_at = ? WHERE id = ?"
+          )
+            .bind(prev.needed, nowIso, prev.productId)
+            .run()
+            .catch(() => {});
+        }
+        const p = quote.items.find((i) => i.productId === productId);
         return errorResponse(
           request,
           env,
-          `Insufficient stock for ${item.productNameEn}. Available: ${item.stockKg} kg.`,
+          `Insufficient stock for ${p?.productNameEn || "selected product"}.`,
           409,
           "INSUFFICIENT_STOCK"
         );
       }
+      reserved.push({ productId, needed });
     }
   }
 
   // Upsert customer record
-  const nowIso = new Date().toISOString();
   const existingCustomer = await env.DB.prepare("SELECT id, customer_type FROM customers WHERE phone = ? LIMIT 1")
     .bind(customerPhone)
     .first();
@@ -367,95 +415,124 @@ export async function handleCreateOrder(request, env) {
       ? "wholesale"
       : "retail";
 
-  if (existingCustomer) {
-    customerId = existingCustomer.id;
-    await env.DB.prepare(
-      `UPDATE customers
-       SET full_name = ?, email = COALESCE(NULLIF(?, ''), email),
-           customer_type = ?, business_name = COALESCE(NULLIF(?, ''), business_name),
-           default_address = ?, pincode = ?, total_orders = total_orders + 1,
-           total_spent_paise = total_spent_paise + ?, consent_marketing = MAX(consent_marketing, ?),
-           updated_at = ?
-       WHERE id = ?`
-    )
-      .bind(
-        customerName,
-        customerEmail || "",
-        effectiveType,
-        businessName,
-        deliveryAddress,
-        pincode,
-        quote.totalPaise,
-        consentMarketing,
-        nowIso,
-        customerId
+  const orderRef = generateOrderRef();
+  let orderId;
+
+  try {
+    if (existingCustomer) {
+      customerId = existingCustomer.id;
+      await env.DB.prepare(
+        `UPDATE customers
+         SET full_name = ?, email = COALESCE(NULLIF(?, ''), email),
+             customer_type = ?, business_name = COALESCE(NULLIF(?, ''), business_name),
+             default_address = ?, pincode = ?, total_orders = total_orders + 1,
+             total_spent_paise = total_spent_paise + ?, consent_marketing = MAX(consent_marketing, ?),
+             updated_at = ?
+         WHERE id = ?`
       )
-      .run();
-  } else {
-    const ins = await env.DB.prepare(
-      `INSERT INTO customers (full_name, phone, email, customer_type, business_name, default_address, pincode, total_orders, total_spent_paise, consent_marketing, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
+        .bind(
+          customerName,
+          customerEmail || "",
+          effectiveType,
+          businessName,
+          deliveryAddress,
+          pincode,
+          quote.totalPaise,
+          consentMarketing,
+          nowIso,
+          customerId
+        )
+        .run();
+    } else {
+      const ins = await env.DB.prepare(
+        `INSERT INTO customers (full_name, phone, email, customer_type, business_name, default_address, pincode, total_orders, total_spent_paise, consent_marketing, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
+      )
+        .bind(
+          customerName,
+          customerPhone,
+          customerEmail || null,
+          effectiveType,
+          businessName || null,
+          deliveryAddress,
+          pincode,
+          quote.totalPaise,
+          consentMarketing,
+          nowIso,
+          nowIso
+        )
+        .run();
+      customerId = ins.meta.last_row_id;
+    }
+
+    const orderInsert = await env.DB.prepare(
+      `INSERT INTO orders (
+         order_ref, idempotency_key, customer_id, customer_type, customer_name, customer_phone, customer_email,
+         delivery_address, pincode, delivery_zone_code, delivery_method_label, payment_method, status,
+         total_weight_kg, applied_rate_per_kg_paise, base_subtotal_paise, discount_paise, subtotal_paise,
+         delivery_fee_paise, total_paise, estimated_cost_paise, utm_source, utm_medium, utm_campaign, notes, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
+        orderRef,
+        idempotencyKey,
+        customerId,
+        effectiveType,
         customerName,
         customerPhone,
         customerEmail || null,
-        effectiveType,
-        businessName || null,
         deliveryAddress,
         pincode,
+        ctx.zone.zone_code,
+        ctx.zone.label_en,
+        paymentMethod,
+        quote.totalWeightKg,
+        quote.appliedRatePerKgPaise,
+        quote.baseSubtotalPaise,
+        quote.discountPaise,
+        quote.subtotalPaise,
+        quote.deliveryFeePaise,
         quote.totalPaise,
-        consentMarketing,
+        quote.estimatedCostPaise,
+        cleanText(body.utm?.source || "", 80) || null,
+        cleanText(body.utm?.medium || "", 80) || null,
+        cleanText(body.utm?.campaign || "", 100) || null,
+        notes || null,
         nowIso,
         nowIso
       )
       .run();
-    customerId = ins.meta.last_row_id;
+
+    orderId = orderInsert.meta.last_row_id;
+  } catch (err) {
+    // Release reserved inventory on error
+    if (ctx.enforceInventory) {
+      for (const [productId, needed] of neededByProduct.entries()) {
+        await env.DB.prepare(
+          "UPDATE products SET stock_kg = ROUND(stock_kg + ?, 3), updated_at = ? WHERE id = ?"
+        )
+          .bind(needed, nowIso, productId)
+          .run()
+          .catch(() => {});
+      }
+    }
+    // Gracefully handle concurrent duplicate idempotency_key inserts
+    if (String(err?.message || "").includes("UNIQUE") && String(err?.message || "").includes("idempotency_key")) {
+      const dup = await env.DB.prepare(
+        `SELECT order_ref, status, total_paise, total_weight_kg, discount_paise, subtotal_paise,
+                delivery_fee_paise, applied_rate_per_kg_paise, created_at
+         FROM orders WHERE idempotency_key = ? LIMIT 1`
+      )
+        .bind(idempotencyKey)
+        .first();
+      if (dup) {
+        return jsonResponse(request, env, { ok: true, duplicate: true, order: formatDuplicateOrder(dup) });
+      }
+    }
+    throw err;
   }
 
-  // Generate unique order reference
-  const orderRef = generateOrderRef();
-  const orderInsert = await env.DB.prepare(
-    `INSERT INTO orders (
-       order_ref, idempotency_key, customer_id, customer_type, customer_name, customer_phone, customer_email,
-       delivery_address, pincode, delivery_zone_code, delivery_method_label, payment_method, status,
-       total_weight_kg, applied_rate_per_kg_paise, base_subtotal_paise, discount_paise, subtotal_paise,
-       delivery_fee_paise, total_paise, estimated_cost_paise, utm_source, utm_medium, utm_campaign, notes, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      orderRef,
-      idempotencyKey,
-      customerId,
-      effectiveType,
-      customerName,
-      customerPhone,
-      customerEmail || null,
-      deliveryAddress,
-      pincode,
-      ctx.zone.zone_code,
-      ctx.zone.label_en,
-      paymentMethod,
-      quote.totalWeightKg,
-      quote.appliedRatePerKgPaise,
-      quote.baseSubtotalPaise,
-      quote.discountPaise,
-      quote.subtotalPaise,
-      quote.deliveryFeePaise,
-      quote.totalPaise,
-      quote.estimatedCostPaise,
-      cleanText(body.utm?.source || "", 80) || null,
-      cleanText(body.utm?.medium || "", 80) || null,
-      cleanText(body.utm?.campaign || "", 100) || null,
-      notes || null,
-      nowIso,
-      nowIso
-    )
-    .run();
-
-  const orderId = orderInsert.meta.last_row_id;
-
-  // Insert order items & optional inventory deduction via batch
+  // Insert order items, inventory ledger entries & initial history via batch
   const stmts = [];
   for (const item of quote.items) {
     stmts.push(
@@ -481,17 +558,15 @@ export async function handleCreateOrder(request, env) {
         item.unitCostPaise
       )
     );
+  }
 
-    if (ctx.enforceInventory) {
-      stmts.push(
-        env.DB.prepare("UPDATE products SET stock_kg = MAX(0, stock_kg - ?), updated_at = ? WHERE id = ?")
-          .bind(item.lineWeightKg, nowIso, item.productId)
-      );
+  if (ctx.enforceInventory) {
+    for (const [productId, needed] of neededByProduct.entries()) {
       stmts.push(
         env.DB.prepare(
           `INSERT INTO inventory_transactions (product_id, change_kg, reason, reference_order_ref, note)
            VALUES (?, ?, 'order_placed', ?, 'Auto-deducted on order creation')`
-        ).bind(item.productId, -item.lineWeightKg, orderRef)
+        ).bind(productId, -needed, orderRef)
       );
     }
   }
@@ -620,7 +695,7 @@ export async function handleCreateEnquiry(request, env) {
   try {
     body = await readJsonBody(request, 16384);
   } catch (err) {
-    return errorResponse(request, env, "Invalid request body.", 400, err.message);
+    return mapBodyError(request, env, err);
   }
 
   if (body.company && String(body.company).trim() !== "") {
@@ -687,7 +762,7 @@ export async function handleNewsletterSubscribe(request, env) {
   try {
     body = await readJsonBody(request, 4096);
   } catch (err) {
-    return errorResponse(request, env, "Invalid request body.", 400, err.message);
+    return mapBodyError(request, env, err);
   }
   if (body.company && String(body.company).trim() !== "") {
     return errorResponse(request, env, "Submission rejected.", 400, "BOT_DETECTED");

@@ -2,7 +2,7 @@
  * JOTHIZ Cloudflare Worker — Main REST API Entrypoint
  */
 
-import { buildSecurityHeaders, errorResponse, jsonResponse } from "./lib/response.js";
+import { buildSecurityHeaders, errorResponse, isValidMutationOrigin, jsonResponse } from "./lib/response.js";
 import {
   handlePublicCatalog,
   handlePublicTestimonials,
@@ -19,18 +19,30 @@ import {
   handleAdminLogout,
   handleAdminMe,
   handleAdminDashboard,
+  handleAdminRevenueReport,
   handleAdminListOrders,
+  handleAdminGetOrder,
   handleAdminUpdateOrder,
   handleAdminExportOrdersCsv,
+  handleAdminListProducts,
+  handleAdminUpdateProduct,
   handleAdminInventoryUpdate,
+  handleAdminInventoryTransactions,
   handleAdminPricingTiersUpdate,
+  handleAdminListDeliveryZones,
+  handleAdminUpdateDeliveryZone,
+  handleAdminListCustomers,
+  handleAdminExportCustomersCsv,
   handleAdminEnquiries,
   handleAdminUpdateEnquiry,
   handleAdminListExpenses,
   handleAdminAddExpense,
   handleAdminListBlog,
+  handleAdminGetBlog,
   handleAdminSaveBlog,
-  handleAdminAuditLogs
+  handleAdminDeleteBlog,
+  handleAdminAuditLogs,
+  handleAdminListUsers
 } from "./routes/admin.js";
 
 export default {
@@ -45,6 +57,11 @@ export default {
         status: 204,
         headers: buildSecurityHeaders(request, env)
       });
+    }
+
+    // CSRF Origin guard for state-changing requests
+    if (!isValidMutationOrigin(request, env)) {
+      return errorResponse(request, env, "Cross-origin request denied.", 403, "CSRF_ORIGIN_DENIED");
     }
 
     try {
@@ -73,26 +90,60 @@ export default {
 
       // Protected Admin APIs
       if (method === "GET" && path === "/api/admin/dashboard") return await handleAdminDashboard(request, env);
+      if (method === "GET" && path === "/api/admin/reports/revenue") return await handleAdminRevenueReport(request, env);
+
       if (method === "GET" && path === "/api/admin/orders") return await handleAdminListOrders(request, env);
       if (method === "GET" && path === "/api/admin/orders/export") return await handleAdminExportOrdersCsv(request, env);
+      if (method === "GET" && path.startsWith("/api/admin/orders/")) {
+        return await handleAdminGetOrder(request, env, decodeURIComponent(path.slice("/api/admin/orders/".length)));
+      }
       if (method === "PATCH" && path.startsWith("/api/admin/orders/")) {
         return await handleAdminUpdateOrder(request, env, decodeURIComponent(path.slice("/api/admin/orders/".length)));
+      }
+
+      if (method === "GET" && path === "/api/admin/products") return await handleAdminListProducts(request, env);
+      if (method === "PATCH" && path.startsWith("/api/admin/products/")) {
+        return await handleAdminUpdateProduct(request, env, path.slice("/api/admin/products/".length));
+      }
+
+      if (method === "GET" && path === "/api/admin/inventory/transactions") {
+        return await handleAdminInventoryTransactions(request, env);
       }
       if (method === "PATCH" && path.startsWith("/api/admin/inventory/")) {
         return await handleAdminInventoryUpdate(request, env, path.slice("/api/admin/inventory/".length));
       }
+
       if (method === "PUT" && path === "/api/admin/pricing-tiers") {
         return await handleAdminPricingTiersUpdate(request, env);
       }
+
+      if (method === "GET" && path === "/api/admin/delivery-zones") return await handleAdminListDeliveryZones(request, env);
+      if (method === "PATCH" && path.startsWith("/api/admin/delivery-zones/")) {
+        return await handleAdminUpdateDeliveryZone(request, env, path.slice("/api/admin/delivery-zones/".length));
+      }
+
+      if (method === "GET" && path === "/api/admin/customers") return await handleAdminListCustomers(request, env);
+      if (method === "GET" && path === "/api/admin/customers/export") return await handleAdminExportCustomersCsv(request, env);
+
       if (method === "GET" && path === "/api/admin/enquiries") return await handleAdminEnquiries(request, env);
       if (method === "PATCH" && path.startsWith("/api/admin/enquiries/")) {
         return await handleAdminUpdateEnquiry(request, env, path.slice("/api/admin/enquiries/".length));
       }
+
       if (method === "GET" && path === "/api/admin/expenses") return await handleAdminListExpenses(request, env);
       if (method === "POST" && path === "/api/admin/expenses") return await handleAdminAddExpense(request, env);
+
       if (method === "GET" && path === "/api/admin/blog") return await handleAdminListBlog(request, env);
       if (method === "POST" && path === "/api/admin/blog") return await handleAdminSaveBlog(request, env);
+      if (method === "GET" && path.startsWith("/api/admin/blog/")) {
+        return await handleAdminGetBlog(request, env, decodeURIComponent(path.slice("/api/admin/blog/".length)));
+      }
+      if (method === "DELETE" && path.startsWith("/api/admin/blog/")) {
+        return await handleAdminDeleteBlog(request, env, decodeURIComponent(path.slice("/api/admin/blog/".length)));
+      }
+
       if (method === "GET" && path === "/api/admin/audit-logs") return await handleAdminAuditLogs(request, env);
+      if (method === "GET" && path === "/api/admin/users") return await handleAdminListUsers(request, env);
 
       return errorResponse(request, env, "Endpoint not found.", 404, "NOT_FOUND");
     } catch (err) {

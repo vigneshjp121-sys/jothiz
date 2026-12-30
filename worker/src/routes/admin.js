@@ -1,6 +1,6 @@
 /**
  * Protected Admin Dashboard REST API.
- * Every endpoint enforces session auth + role-based access control + audit logging.
+ * Every endpoint enforces session auth + role-based access control + CSRF origin check + audit logging.
  */
 
 import { jsonResponse, errorResponse, csvResponse, escapeCsvCell } from "../lib/response.js";
@@ -31,6 +31,7 @@ import { checkRateLimit, writeAuditLog } from "../lib/db.js";
 const VALID_ORDER_STATUSES = ["pending", "confirmed", "packed", "dispatched", "delivered", "cancelled"];
 const VALID_PAYMENT_STATUSES = ["unpaid", "partial", "paid", "refunded"];
 const VALID_ENQUIRY_STATUSES = ["new", "contacted", "quoted", "converted", "closed"];
+const VALID_CATEGORIES = ["retail", "commercial", "wholesale"];
 
 async function requireAuth(request, env, minRole = "staff") {
   const user = await getAuthenticatedUser(request, env);
@@ -41,8 +42,27 @@ async function requireAuth(request, env, minRole = "staff") {
   return { user };
 }
 
+function parsePagination(url, defaultLimit = 50, maxLimit = 200) {
+  const limit = Math.min(maxLimit, Math.max(1, parseInt(url.searchParams.get("limit") || String(defaultLimit), 10) || defaultLimit));
+  const offset = Math.max(0, parseInt(url.searchParams.get("offset") || "0", 10) || 0);
+  const search = cleanText(url.searchParams.get("search") || "", 80);
+  return { limit, offset, search };
+}
+
+function mapBodyError(request, env, err) {
+  if (err?.message === "UNSUPPORTED_MEDIA_TYPE") {
+    return errorResponse(request, env, "Content-Type must be application/json.", 415, "UNSUPPORTED_MEDIA_TYPE");
+  }
+  if (err?.message === "PAYLOAD_TOO_LARGE") {
+    return errorResponse(request, env, "Request payload is too large.", 413, "PAYLOAD_TOO_LARGE");
+  }
+  return errorResponse(request, env, "Invalid JSON payload.", 400, "INVALID_JSON");
+}
+
+/* ==================== AUTH ==================== */
+
 export async function handleAdminLogin(request, env) {
-  const limit = await checkRateLimit(env, request, "admin_login", 10, 900);
+  const limit = await checkRateLimit(env, request, "admin_login", 10, 900, { failClosed: true });
   if (!limit.allowed) {
     return errorResponse(request, env, "Too many login attempts. Try again in 15 minutes.", 429, "RATE_LIMITED");
   }
@@ -50,8 +70,8 @@ export async function handleAdminLogin(request, env) {
   let body;
   try {
     body = await readJsonBody(request, 4096);
-  } catch {
-    return errorResponse(request, env, "Invalid request body.", 400, "INVALID_JSON");
+  } catch (err) {
+    return mapBodyError(request, env, err);
   }
 
   const email = normalizeEmail(body.email || "");
@@ -117,13 +137,7 @@ export async function handleAdminLogout(request, env) {
     const tokenHash = await sha256Hex(token);
     await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
   }
-  return jsonResponse(
-    request,
-    env,
-    { ok: true },
-    200,
-    { "Set-Cookie": buildClearSessionCookie(env) }
-  );
+  return jsonResponse(request, env, { ok: true }, 200, { "Set-Cookie": buildClearSessionCookie(env) });
 }
 
 export async function handleAdminMe(request, env) {
@@ -140,50 +154,44 @@ export async function handleAdminMe(request, env) {
   });
 }
 
+/* ==================== DASHBOARD & REPORTS ==================== */
+
 export async function handleAdminDashboard(request, env) {
   const auth = await requireAuth(request, env, "staff");
   if (auth.error) return auth.error;
 
-  const statusCountsRes = await env.DB.prepare(
-    `SELECT status, COUNT(*) AS cnt, COALESCE(SUM(total_paise), 0) AS revenue_paise
-     FROM orders GROUP BY status`
-  ).all();
-
-  const todaySales = await env.DB.prepare(
-    `SELECT COUNT(*) AS cnt, COALESCE(SUM(total_paise), 0) AS revenue_paise
-     FROM orders
-     WHERE status != 'cancelled' AND date(created_at) = date('now')`
-  ).first();
-
-  const monthSales = await env.DB.prepare(
-    `SELECT COUNT(*) AS cnt,
-            COALESCE(SUM(total_paise), 0) AS revenue_paise,
-            COALESCE(SUM(estimated_cost_paise), 0) AS cost_paise
-     FROM orders
-     WHERE status != 'cancelled' AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')`
-  ).first();
-
-  const monthMkt = await env.DB.prepare(
-    `SELECT COALESCE(SUM(amount_paise), 0) AS expense_paise,
-            COALESCE(SUM(leads_count), 0) AS leads
-     FROM marketing_expenses
-     WHERE strftime('%Y-%m', expense_date) = strftime('%Y-%m', 'now')`
-  ).first();
-
-  const custRes = await env.DB.prepare(
-    "SELECT customer_type, COUNT(*) AS cnt FROM customers GROUP BY customer_type"
-  ).all();
-
-  const lowStockRes = await env.DB.prepare(
-    `SELECT id, sku, name_en, stock_kg, low_stock_threshold_kg
-     FROM products
-     WHERE is_active = 1 AND stock_kg <= low_stock_threshold_kg
-     ORDER BY stock_kg ASC`
-  ).all();
-
-  const newEnquiries = await env.DB.prepare(
-    "SELECT COUNT(*) AS cnt FROM enquiries WHERE status = 'new'"
-  ).first();
+  const [statusCountsRes, todaySales, monthSales, monthMkt, custRes, lowStockRes, newEnquiries] = await Promise.all([
+    env.DB.prepare(
+      `SELECT status, COUNT(*) AS cnt, COALESCE(SUM(total_paise), 0) AS revenue_paise
+       FROM orders GROUP BY status`
+    ).all(),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS cnt, COALESCE(SUM(total_paise), 0) AS revenue_paise
+       FROM orders WHERE status != 'cancelled' AND date(created_at) = date('now')`
+    ).first(),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS cnt,
+              COALESCE(SUM(total_paise), 0) AS revenue_paise,
+              COALESCE(SUM(estimated_cost_paise), 0) AS cost_paise,
+              COALESCE(SUM(total_weight_kg), 0) AS weight_kg
+       FROM orders
+       WHERE status != 'cancelled' AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')`
+    ).first(),
+    env.DB.prepare(
+      `SELECT COALESCE(SUM(amount_paise), 0) AS expense_paise,
+              COALESCE(SUM(leads_count), 0) AS leads
+       FROM marketing_expenses
+       WHERE strftime('%Y-%m', expense_date) = strftime('%Y-%m', 'now')`
+    ).first(),
+    env.DB.prepare("SELECT customer_type, COUNT(*) AS cnt FROM customers GROUP BY customer_type").all(),
+    env.DB.prepare(
+      `SELECT id, sku, name_en, stock_kg, low_stock_threshold_kg
+       FROM products
+       WHERE is_active = 1 AND stock_kg <= low_stock_threshold_kg
+       ORDER BY stock_kg ASC`
+    ).all(),
+    env.DB.prepare("SELECT COUNT(*) AS cnt FROM enquiries WHERE status = 'new'").first()
+  ]);
 
   const byStatus = { pending: 0, confirmed: 0, packed: 0, dispatched: 0, delivered: 0, cancelled: 0 };
   let totalOrders = 0;
@@ -209,6 +217,7 @@ export async function handleAdminDashboard(request, env) {
       daily_orders: todaySales?.cnt || 0,
       daily_revenue_inr: (todaySales?.revenue_paise || 0) / 100,
       monthly_orders: monthSales?.cnt || 0,
+      monthly_weight_kg: Number((monthSales?.weight_kg || 0).toFixed(2)),
       monthly_revenue_inr: monthlyRev,
       monthly_product_cost_inr: monthlyCost,
       monthly_marketing_spend_inr: monthlyMktSpend,
@@ -222,39 +231,143 @@ export async function handleAdminDashboard(request, env) {
   });
 }
 
+export async function handleAdminRevenueReport(request, env) {
+  const auth = await requireAuth(request, env, "staff");
+  if (auth.error) return auth.error;
+
+  const url = new URL(request.url);
+  const range = url.searchParams.get("range") || "30d";
+  const isMonthly = range === "12m";
+  const bucketExpr = isMonthly ? "strftime('%Y-%m', created_at)" : "date(created_at)";
+  const expBucketExpr = isMonthly ? "strftime('%Y-%m', expense_date)" : "expense_date";
+  const cutoff = isMonthly ? "-12 months" : range === "90d" ? "-90 days" : "-30 days";
+
+  const [ordersRes, expRes, segRes] = await Promise.all([
+    env.DB.prepare(
+      `SELECT ${bucketExpr} AS period,
+              COUNT(*) AS orders,
+              COALESCE(SUM(total_weight_kg), 0) AS weight_kg,
+              COALESCE(SUM(total_paise), 0) AS revenue_paise,
+              COALESCE(SUM(estimated_cost_paise), 0) AS cost_paise
+       FROM orders
+       WHERE status != 'cancelled' AND created_at >= datetime('now', ?)
+       GROUP BY period
+       ORDER BY period ASC`
+    )
+      .bind(cutoff)
+      .all(),
+    env.DB.prepare(
+      `SELECT ${expBucketExpr} AS period,
+              COALESCE(SUM(amount_paise), 0) AS expense_paise,
+              COALESCE(SUM(leads_count), 0) AS leads
+       FROM marketing_expenses
+       WHERE expense_date >= date('now', ?)
+       GROUP BY period
+       ORDER BY period ASC`
+    )
+      .bind(cutoff)
+      .all(),
+    env.DB.prepare(
+      `SELECT customer_type,
+              COUNT(*) AS orders,
+              COALESCE(SUM(total_paise), 0) AS revenue_paise,
+              COALESCE(SUM(total_weight_kg), 0) AS weight_kg
+       FROM orders
+       WHERE status != 'cancelled' AND created_at >= datetime('now', ?)
+       GROUP BY customer_type`
+    )
+      .bind(cutoff)
+      .all()
+  ]);
+
+  const merged = new Map();
+  for (const r of ordersRes.results || []) {
+    merged.set(r.period, {
+      period: r.period,
+      orders: r.orders,
+      weight_kg: Number((r.weight_kg || 0).toFixed(2)),
+      revenue_inr: (r.revenue_paise || 0) / 100,
+      cost_inr: (r.cost_paise || 0) / 100,
+      marketing_inr: 0,
+      leads: 0
+    });
+  }
+  for (const e of expRes.results || []) {
+    const cur = merged.get(e.period) || {
+      period: e.period,
+      orders: 0,
+      weight_kg: 0,
+      revenue_inr: 0,
+      cost_inr: 0,
+      marketing_inr: 0,
+      leads: 0
+    };
+    cur.marketing_inr = (e.expense_paise || 0) / 100;
+    cur.leads = e.leads || 0;
+    merged.set(e.period, cur);
+  }
+
+  const series = Array.from(merged.values())
+    .sort((a, b) => a.period.localeCompare(b.period))
+    .map((p) => ({
+      ...p,
+      profit_inr: Number((p.revenue_inr - p.cost_inr - p.marketing_inr).toFixed(2))
+    }));
+
+  const segments = (segRes.results || []).map((s) => ({
+    customer_type: s.customer_type,
+    orders: s.orders,
+    weight_kg: Number((s.weight_kg || 0).toFixed(2)),
+    revenue_inr: (s.revenue_paise || 0) / 100
+  }));
+
+  return jsonResponse(request, env, { ok: true, range, series, segments });
+}
+
+/* ==================== ORDERS ==================== */
+
 export async function handleAdminListOrders(request, env) {
   const auth = await requireAuth(request, env, "staff");
   if (auth.error) return auth.error;
 
   const url = new URL(request.url);
   const status = url.searchParams.get("status") || "";
-  const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit") || "50", 10) || 50));
+  const { limit, offset, search } = parsePagination(url, 50, 200);
 
-  let res;
+  const clauses = [];
+  const params = [];
   if (VALID_ORDER_STATUSES.includes(status)) {
-    res = await env.DB.prepare(
-      `SELECT id, order_ref, customer_type, customer_name, customer_phone, pincode,
-              delivery_method_label, payment_method, payment_status, status,
-              total_weight_kg, applied_rate_per_kg_paise, discount_paise, subtotal_paise,
-              delivery_fee_paise, total_paise, lr_or_post_ref, tracking_note, created_at
-       FROM orders WHERE status = ? ORDER BY created_at DESC LIMIT ?`
-    )
-      .bind(status, limit)
-      .all();
-  } else {
-    res = await env.DB.prepare(
-      `SELECT id, order_ref, customer_type, customer_name, customer_phone, pincode,
-              delivery_method_label, payment_method, payment_status, status,
-              total_weight_kg, applied_rate_per_kg_paise, discount_paise, subtotal_paise,
-              delivery_fee_paise, total_paise, lr_or_post_ref, tracking_note, created_at
-       FROM orders ORDER BY created_at DESC LIMIT ?`
-    )
-      .bind(limit)
-      .all();
+    clauses.push("status = ?");
+    params.push(status);
   }
+  if (search) {
+    clauses.push("(order_ref LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ? OR pincode LIKE ?)");
+    const like = `%${search}%`;
+    params.push(like, like, like, like);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+
+  const [countRow, res] = await Promise.all([
+    env.DB.prepare(`SELECT COUNT(*) AS total FROM orders ${where}`).bind(...params).first(),
+    env.DB.prepare(
+      `SELECT id, order_ref, customer_type, customer_name, customer_phone, customer_email,
+              delivery_address, pincode, delivery_zone_code, delivery_method_label,
+              payment_method, payment_status, status, total_weight_kg, applied_rate_per_kg_paise,
+              discount_paise, subtotal_paise, delivery_fee_paise, total_paise,
+              lr_or_post_ref, tracking_note, notes, created_at, updated_at
+       FROM orders ${where}
+       ORDER BY created_at DESC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(...params, limit, offset)
+      .all()
+  ]);
 
   return jsonResponse(request, env, {
     ok: true,
+    total: countRow?.total || 0,
+    limit,
+    offset,
     orders: (res.results || []).map((o) => ({
       ...o,
       applied_rate_per_kg_inr: o.applied_rate_per_kg_paise / 100,
@@ -266,21 +379,60 @@ export async function handleAdminListOrders(request, env) {
   });
 }
 
+export async function handleAdminGetOrder(request, env, orderRefRaw) {
+  const auth = await requireAuth(request, env, "staff");
+  if (auth.error) return auth.error;
+
+  const orderRef = cleanText(orderRefRaw, 40).toUpperCase();
+  const order = await env.DB.prepare("SELECT * FROM orders WHERE order_ref = ? LIMIT 1").bind(orderRef).first();
+  if (!order) return errorResponse(request, env, "Order not found.", 404, "NOT_FOUND");
+
+  const [itemsRes, historyRes] = await Promise.all([
+    env.DB.prepare("SELECT * FROM order_items WHERE order_id = ?").bind(order.id).all(),
+    env.DB.prepare(
+      `SELECT h.id, h.from_status, h.to_status, h.note, h.created_at, u.full_name AS actor_name
+       FROM order_status_history h
+       LEFT JOIN users u ON u.id = h.changed_by_user_id
+       WHERE h.order_id = ?
+       ORDER BY h.created_at DESC`
+    )
+      .bind(order.id)
+      .all()
+  ]);
+
+  return jsonResponse(request, env, {
+    ok: true,
+    order: {
+      ...order,
+      applied_rate_per_kg_inr: order.applied_rate_per_kg_paise / 100,
+      discount_inr: order.discount_paise / 100,
+      subtotal_inr: order.subtotal_paise / 100,
+      delivery_fee_inr: order.delivery_fee_paise / 100,
+      total_inr: order.total_paise / 100,
+      estimated_cost_inr: order.estimated_cost_paise / 100,
+      items: (itemsRes.results || []).map((i) => ({
+        ...i,
+        applied_unit_price_inr: i.applied_unit_price_paise / 100,
+        line_total_inr: i.line_total_paise / 100
+      })),
+      history: historyRes.results || []
+    }
+  });
+}
+
 export async function handleAdminUpdateOrder(request, env, orderRefRaw) {
   const auth = await requireAuth(request, env, "staff");
   if (auth.error) return auth.error;
 
   const orderRef = cleanText(orderRefRaw, 40).toUpperCase();
-  const order = await env.DB.prepare("SELECT * FROM orders WHERE order_ref = ? LIMIT 1")
-    .bind(orderRef)
-    .first();
+  const order = await env.DB.prepare("SELECT * FROM orders WHERE order_ref = ? LIMIT 1").bind(orderRef).first();
   if (!order) return errorResponse(request, env, "Order not found.", 404, "NOT_FOUND");
 
   let body;
   try {
     body = await readJsonBody(request, 8192);
-  } catch {
-    return errorResponse(request, env, "Invalid JSON.", 400, "INVALID_JSON");
+  } catch (err) {
+    return mapBodyError(request, env, err);
   }
 
   const nextStatus = VALID_ORDER_STATUSES.includes(body.status) ? body.status : order.status;
@@ -289,31 +441,71 @@ export async function handleAdminUpdateOrder(request, env, orderRefRaw) {
     : order.payment_status;
   const trackingNote = body.tracking_note !== undefined ? cleanText(body.tracking_note, 250) : order.tracking_note;
   const lrRef = body.lr_or_post_ref !== undefined ? cleanText(body.lr_or_post_ref, 80) : order.lr_or_post_ref;
-  const deliveryFeePaise =
-    body.delivery_fee_inr !== undefined
-      ? Math.round((parseNonNegativeNumber(body.delivery_fee_inr, 50000) ?? order.delivery_fee_paise / 100) * 100)
-      : order.delivery_fee_paise;
+  const parsedFee = body.delivery_fee_inr !== undefined ? parseNonNegativeNumber(body.delivery_fee_inr, 50000) : null;
+  const deliveryFeePaise = parsedFee !== null ? Math.round(parsedFee * 100) : order.delivery_fee_paise;
   const nextTotalPaise = order.subtotal_paise + deliveryFeePaise;
   const note = cleanText(body.note || "", 240);
   const nowIso = new Date().toISOString();
 
-  await env.DB.prepare(
-    `UPDATE orders
-     SET status = ?, payment_status = ?, tracking_note = ?, lr_or_post_ref = ?,
-         delivery_fee_paise = ?, total_paise = ?, updated_at = ?
-     WHERE id = ?`
-  )
-    .bind(nextStatus, nextPayStatus, trackingNote, lrRef, deliveryFeePaise, nextTotalPaise, nowIso, order.id)
-    .run();
+  const stmts = [
+    env.DB.prepare(
+      `UPDATE orders
+       SET status = ?, payment_status = ?, tracking_note = ?, lr_or_post_ref = ?,
+           delivery_fee_paise = ?, total_paise = ?, updated_at = ?
+       WHERE id = ?`
+    ).bind(nextStatus, nextPayStatus, trackingNote, lrRef, deliveryFeePaise, nextTotalPaise, nowIso, order.id)
+  ];
+
+  // Transactional restock & customer KPI rollback when transitioning to 'cancelled'
+  if (order.status !== "cancelled" && nextStatus === "cancelled") {
+    const existingRestock = await env.DB.prepare(
+      "SELECT id FROM inventory_transactions WHERE reference_order_ref = ? AND reason = 'order_cancelled' LIMIT 1"
+    )
+      .bind(orderRef)
+      .first();
+
+    if (!existingRestock) {
+      const deductedRes = await env.DB.prepare(
+        "SELECT product_id, SUM(ABS(change_kg)) AS qty_kg FROM inventory_transactions WHERE reference_order_ref = ? AND reason = 'order_placed' GROUP BY product_id"
+      )
+        .bind(orderRef)
+        .all();
+
+      for (const row of deductedRes.results || []) {
+        stmts.push(
+          env.DB.prepare("UPDATE products SET stock_kg = ROUND(stock_kg + ?, 3), updated_at = ? WHERE id = ?")
+            .bind(row.qty_kg, nowIso, row.product_id)
+        );
+        stmts.push(
+          env.DB.prepare(
+            `INSERT INTO inventory_transactions (product_id, change_kg, reason, reference_order_ref, note, created_by_user_id)
+             VALUES (?, ?, 'order_cancelled', ?, 'Auto-restocked on order cancellation', ?)`
+          ).bind(row.product_id, row.qty_kg, orderRef, auth.user.id)
+        );
+      }
+    }
+
+    stmts.push(
+      env.DB.prepare(
+        `UPDATE customers
+         SET total_orders = MAX(0, total_orders - 1),
+             total_spent_paise = MAX(0, total_spent_paise - ?),
+             updated_at = ?
+         WHERE id = ?`
+      ).bind(order.total_paise, nowIso, order.customer_id)
+    );
+  }
 
   if (nextStatus !== order.status || note) {
-    await env.DB.prepare(
-      `INSERT INTO order_status_history (order_id, from_status, to_status, note, changed_by_user_id)
-       VALUES (?, ?, ?, ?, ?)`
-    )
-      .bind(order.id, order.status, nextStatus, note || `Status updated to ${nextStatus}`, auth.user.id)
-      .run();
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO order_status_history (order_id, from_status, to_status, note, changed_by_user_id)
+         VALUES (?, ?, ?, ?, ?)`
+      ).bind(order.id, order.status, nextStatus, note || `Status updated to ${nextStatus}`, auth.user.id)
+    );
   }
+
+  await env.DB.batch(stmts);
 
   await writeAuditLog(env, request, {
     actorUserId: auth.user.id,
@@ -323,19 +515,36 @@ export async function handleAdminUpdateOrder(request, env, orderRefRaw) {
     summary: `Order ${orderRef}: ${order.status} -> ${nextStatus}, payment=${nextPayStatus}`
   });
 
-  return jsonResponse(request, env, { ok: true, order_ref: orderRef, status: nextStatus, payment_status: nextPayStatus, total_inr: nextTotalPaise / 100 });
+  return jsonResponse(request, env, {
+    ok: true,
+    order_ref: orderRef,
+    status: nextStatus,
+    payment_status: nextPayStatus,
+    total_inr: nextTotalPaise / 100
+  });
 }
 
 export async function handleAdminExportOrdersCsv(request, env) {
   const auth = await requireAuth(request, env, "admin");
   if (auth.error) return auth.error;
 
-  const res = await env.DB.prepare(
-    `SELECT order_ref, created_at, customer_type, customer_name, customer_phone, pincode,
-            delivery_method_label, status, payment_status, total_weight_kg,
-            subtotal_paise, discount_paise, delivery_fee_paise, total_paise, lr_or_post_ref
-     FROM orders ORDER BY created_at DESC LIMIT 5000`
-  ).all();
+  const url = new URL(request.url);
+  const status = url.searchParams.get("status") || "";
+  const stmt = VALID_ORDER_STATUSES.includes(status)
+    ? env.DB.prepare(
+        `SELECT order_ref, created_at, customer_type, customer_name, customer_phone, pincode,
+                delivery_method_label, status, payment_status, total_weight_kg,
+                subtotal_paise, discount_paise, delivery_fee_paise, total_paise, lr_or_post_ref
+         FROM orders WHERE status = ? ORDER BY created_at DESC LIMIT 5000`
+      ).bind(status)
+    : env.DB.prepare(
+        `SELECT order_ref, created_at, customer_type, customer_name, customer_phone, pincode,
+                delivery_method_label, status, payment_status, total_weight_kg,
+                subtotal_paise, discount_paise, delivery_fee_paise, total_paise, lr_or_post_ref
+         FROM orders ORDER BY created_at DESC LIMIT 5000`
+      );
+
+  const res = await stmt.all();
 
   const header = [
     "Order Ref", "Date", "Segment", "Customer", "Phone", "PIN",
@@ -362,6 +571,91 @@ export async function handleAdminExportOrdersCsv(request, env) {
   return csvResponse(request, env, `jothiz-orders-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...lines].join("\r\n"));
 }
 
+/* ==================== PRODUCTS & INVENTORY ==================== */
+
+export async function handleAdminListProducts(request, env) {
+  const auth = await requireAuth(request, env, "staff");
+  if (auth.error) return auth.error;
+
+  const [productsRes, variantsRes] = await Promise.all([
+    env.DB.prepare("SELECT * FROM products ORDER BY sort_order ASC, id ASC").all(),
+    env.DB.prepare("SELECT * FROM product_variants ORDER BY sort_order ASC, id ASC").all()
+  ]);
+
+  const byProduct = new Map();
+  for (const v of variantsRes.results || []) {
+    if (!byProduct.has(v.product_id)) byProduct.set(v.product_id, []);
+    byProduct.get(v.product_id).push({
+      ...v,
+      base_price_inr: v.base_price_paise / 100
+    });
+  }
+
+  return jsonResponse(request, env, {
+    ok: true,
+    products: (productsRes.results || []).map((p) => ({
+      ...p,
+      unit_cost_inr: (p.unit_cost_paise || 0) / 100,
+      variants: byProduct.get(p.id) || []
+    }))
+  });
+}
+
+export async function handleAdminUpdateProduct(request, env, productIdRaw) {
+  const auth = await requireAuth(request, env, "admin");
+  if (auth.error) return auth.error;
+
+  const productId = parsePositiveInt(productIdRaw);
+  if (!productId) return errorResponse(request, env, "Invalid product ID.", 400, "INVALID_ID");
+
+  const existing = await env.DB.prepare("SELECT * FROM products WHERE id = ? LIMIT 1").bind(productId).first();
+  if (!existing) return errorResponse(request, env, "Product not found.", 404, "NOT_FOUND");
+
+  let body;
+  try {
+    body = await readJsonBody(request, 8192);
+  } catch (err) {
+    return mapBodyError(request, env, err);
+  }
+
+  const nameEn = body.name_en !== undefined ? cleanText(body.name_en, 160) : existing.name_en;
+  const nameTa = body.name_ta !== undefined ? cleanText(body.name_ta, 160) : existing.name_ta;
+  const category = VALID_CATEGORIES.includes(body.category) ? body.category : existing.category;
+  const descEn = body.description_en !== undefined ? cleanText(body.description_en, 600) : existing.description_en;
+  const descTa = body.description_ta !== undefined ? cleanText(body.description_ta, 600) : existing.description_ta;
+  const isActive = body.is_active !== undefined ? (body.is_active ? 1 : 0) : existing.is_active;
+  const isFeatured = body.is_featured !== undefined ? (body.is_featured ? 1 : 0) : existing.is_featured;
+  const threshold = body.low_stock_threshold_kg !== undefined
+    ? parseNonNegativeNumber(body.low_stock_threshold_kg, 100000) ?? existing.low_stock_threshold_kg
+    : existing.low_stock_threshold_kg;
+  const unitCostPaise = body.unit_cost_inr !== undefined
+    ? Math.round((parseNonNegativeNumber(body.unit_cost_inr, 5000) ?? existing.unit_cost_paise / 100) * 100)
+    : existing.unit_cost_paise;
+
+  if (!nameEn || !nameTa) {
+    return errorResponse(request, env, "Product names in both English and Tamil are required.", 400, "INVALID_NAME");
+  }
+
+  await env.DB.prepare(
+    `UPDATE products
+     SET name_en = ?, name_ta = ?, category = ?, description_en = ?, description_ta = ?,
+         is_active = ?, is_featured = ?, low_stock_threshold_kg = ?, unit_cost_paise = ?, updated_at = ?
+     WHERE id = ?`
+  )
+    .bind(nameEn, nameTa, category, descEn, descTa, isActive, isFeatured, threshold, unitCostPaise, new Date().toISOString(), productId)
+    .run();
+
+  await writeAuditLog(env, request, {
+    actorUserId: auth.user.id,
+    action: "product_updated",
+    entityType: "product",
+    entityId: existing.sku,
+    summary: `Updated product ${existing.sku} (active=${isActive}, featured=${isFeatured})`
+  });
+
+  return jsonResponse(request, env, { ok: true, id: productId });
+}
+
 export async function handleAdminInventoryUpdate(request, env, productIdRaw) {
   const auth = await requireAuth(request, env, "admin");
   if (auth.error) return auth.error;
@@ -372,8 +666,8 @@ export async function handleAdminInventoryUpdate(request, env, productIdRaw) {
   let body;
   try {
     body = await readJsonBody(request, 4096);
-  } catch {
-    return errorResponse(request, env, "Invalid JSON.", 400, "INVALID_JSON");
+  } catch (err) {
+    return mapBodyError(request, env, err);
   }
 
   const product = await env.DB.prepare("SELECT id, sku, stock_kg FROM products WHERE id = ? LIMIT 1")
@@ -390,25 +684,27 @@ export async function handleAdminInventoryUpdate(request, env, productIdRaw) {
   const delta = Number((stockKg - product.stock_kg).toFixed(3));
   const nowIso = new Date().toISOString();
 
-  await env.DB.prepare(
-    `UPDATE products
-     SET stock_kg = ?,
-         low_stock_threshold_kg = COALESCE(?, low_stock_threshold_kg),
-         unit_cost_paise = COALESCE(?, unit_cost_paise),
-         updated_at = ?
-     WHERE id = ?`
-  )
-    .bind(stockKg, lowThreshold, unitCostInr !== null ? Math.round(unitCostInr * 100) : null, nowIso, productId)
-    .run();
+  const stmts = [
+    env.DB.prepare(
+      `UPDATE products
+       SET stock_kg = ?,
+           low_stock_threshold_kg = COALESCE(?, low_stock_threshold_kg),
+           unit_cost_paise = COALESCE(?, unit_cost_paise),
+           updated_at = ?
+       WHERE id = ?`
+    ).bind(stockKg, lowThreshold, unitCostInr !== null ? Math.round(unitCostInr * 100) : null, nowIso, productId)
+  ];
 
   if (delta !== 0) {
-    await env.DB.prepare(
-      `INSERT INTO inventory_transactions (product_id, change_kg, reason, note, created_by_user_id)
-       VALUES (?, ?, ?, ?, ?)`
-    )
-      .bind(productId, delta, delta > 0 ? "restock" : "adjustment", cleanText(body.note || "Manual stock update", 200), auth.user.id)
-      .run();
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO inventory_transactions (product_id, change_kg, reason, note, created_by_user_id)
+         VALUES (?, ?, ?, ?, ?)`
+      ).bind(productId, delta, delta > 0 ? "restock" : "adjustment", cleanText(body.note || "Manual stock update", 200), auth.user.id)
+    );
   }
+
+  await env.DB.batch(stmts);
 
   await writeAuditLog(env, request, {
     actorUserId: auth.user.id,
@@ -421,6 +717,29 @@ export async function handleAdminInventoryUpdate(request, env, productIdRaw) {
   return jsonResponse(request, env, { ok: true, product_id: productId, stock_kg: stockKg });
 }
 
+export async function handleAdminInventoryTransactions(request, env) {
+  const auth = await requireAuth(request, env, "staff");
+  if (auth.error) return auth.error;
+
+  const url = new URL(request.url);
+  const { limit, offset } = parsePagination(url, 50, 200);
+  const res = await env.DB.prepare(
+    `SELECT t.id, t.product_id, p.sku, p.name_en, t.change_kg, t.reason, t.reference_order_ref,
+            t.note, t.created_at, u.email AS actor_email
+     FROM inventory_transactions t
+     JOIN products p ON p.id = t.product_id
+     LEFT JOIN users u ON u.id = t.created_by_user_id
+     ORDER BY t.created_at DESC
+     LIMIT ? OFFSET ?`
+  )
+    .bind(limit, offset)
+    .all();
+
+  return jsonResponse(request, env, { ok: true, transactions: res.results || [] });
+}
+
+/* ==================== PRICING & DELIVERY ZONES ==================== */
+
 export async function handleAdminPricingTiersUpdate(request, env) {
   const auth = await requireAuth(request, env, "owner");
   if (auth.error) return auth.error;
@@ -428,8 +747,8 @@ export async function handleAdminPricingTiersUpdate(request, env) {
   let body;
   try {
     body = await readJsonBody(request, 8192);
-  } catch {
-    return errorResponse(request, env, "Invalid JSON.", 400, "INVALID_JSON");
+  } catch (err) {
+    return mapBodyError(request, env, err);
   }
   if (!Array.isArray(body.tiers) || body.tiers.length === 0) {
     return errorResponse(request, env, "tiers array is required.", 400, "INVALID_TIERS");
@@ -460,16 +779,181 @@ export async function handleAdminPricingTiersUpdate(request, env) {
   return jsonResponse(request, env, { ok: true });
 }
 
+export async function handleAdminListDeliveryZones(request, env) {
+  const auth = await requireAuth(request, env, "staff");
+  if (auth.error) return auth.error;
+  const res = await env.DB.prepare("SELECT * FROM delivery_zones ORDER BY id ASC").all();
+  return jsonResponse(request, env, {
+    ok: true,
+    zones: (res.results || []).map((z) => ({
+      ...z,
+      flat_fee_inr: z.flat_fee_paise / 100,
+      per_kg_fee_inr: z.per_kg_fee_paise / 100
+    }))
+  });
+}
+
+export async function handleAdminUpdateDeliveryZone(request, env, idRaw) {
+  const auth = await requireAuth(request, env, "admin");
+  if (auth.error) return auth.error;
+
+  const id = parsePositiveInt(idRaw);
+  if (!id) return errorResponse(request, env, "Invalid zone ID.", 400, "INVALID_ID");
+
+  const existing = await env.DB.prepare("SELECT * FROM delivery_zones WHERE id = ? LIMIT 1").bind(id).first();
+  if (!existing) return errorResponse(request, env, "Delivery zone not found.", 404, "NOT_FOUND");
+
+  let body;
+  try {
+    body = await readJsonBody(request, 4096);
+  } catch (err) {
+    return mapBodyError(request, env, err);
+  }
+
+  const flatInr = body.flat_fee_inr !== undefined ? parseNonNegativeNumber(body.flat_fee_inr, 50000) : null;
+  const perKgInr = body.per_kg_fee_inr !== undefined ? parseNonNegativeNumber(body.per_kg_fee_inr, 500) : null;
+  const isActive = body.is_active !== undefined ? (body.is_active ? 1 : 0) : existing.is_active;
+  const feeNoteEn = body.fee_note_en !== undefined ? cleanText(body.fee_note_en, 240) : existing.fee_note_en;
+  const feeNoteTa = body.fee_note_ta !== undefined ? cleanText(body.fee_note_ta, 240) : existing.fee_note_ta;
+
+  await env.DB.prepare(
+    `UPDATE delivery_zones
+     SET flat_fee_paise = ?, per_kg_fee_paise = ?, fee_note_en = ?, fee_note_ta = ?, is_active = ?
+     WHERE id = ?`
+  )
+    .bind(
+      flatInr !== null ? Math.round(flatInr * 100) : existing.flat_fee_paise,
+      perKgInr !== null ? Math.round(perKgInr * 100) : existing.per_kg_fee_paise,
+      feeNoteEn,
+      feeNoteTa,
+      isActive,
+      id
+    )
+    .run();
+
+  await writeAuditLog(env, request, {
+    actorUserId: auth.user.id,
+    action: "delivery_zone_updated",
+    entityType: "delivery_zone",
+    entityId: existing.zone_code,
+    summary: `Updated delivery zone ${existing.zone_code} (active=${isActive})`
+  });
+
+  return jsonResponse(request, env, { ok: true, id });
+}
+
+/* ==================== CUSTOMERS ==================== */
+
+export async function handleAdminListCustomers(request, env) {
+  const auth = await requireAuth(request, env, "staff");
+  if (auth.error) return auth.error;
+
+  const url = new URL(request.url);
+  const type = url.searchParams.get("type") || "";
+  const { limit, offset, search } = parsePagination(url, 50, 200);
+
+  const clauses = [];
+  const params = [];
+  if (type === "retail" || type === "wholesale") {
+    clauses.push("customer_type = ?");
+    params.push(type);
+  }
+  if (search) {
+    clauses.push("(full_name LIKE ? OR phone LIKE ? OR business_name LIKE ? OR pincode LIKE ?)");
+    const like = `%${search}%`;
+    params.push(like, like, like, like);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+
+  const [countRow, res] = await Promise.all([
+    env.DB.prepare(`SELECT COUNT(*) AS total FROM customers ${where}`).bind(...params).first(),
+    env.DB.prepare(
+      `SELECT id, full_name, phone, email, customer_type, business_name, pincode,
+              total_orders, total_spent_paise, consent_marketing, created_at, updated_at
+       FROM customers ${where}
+       ORDER BY total_spent_paise DESC, updated_at DESC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(...params, limit, offset)
+      .all()
+  ]);
+
+  return jsonResponse(request, env, {
+    ok: true,
+    total: countRow?.total || 0,
+    customers: (res.results || []).map((c) => ({
+      ...c,
+      total_spent_inr: (c.total_spent_paise || 0) / 100
+    }))
+  });
+}
+
+export async function handleAdminExportCustomersCsv(request, env) {
+  const auth = await requireAuth(request, env, "admin");
+  if (auth.error) return auth.error;
+
+  const res = await env.DB.prepare(
+    `SELECT id, full_name, phone, email, customer_type, business_name, pincode, total_orders, total_spent_paise, created_at
+     FROM customers ORDER BY total_spent_paise DESC LIMIT 5000`
+  ).all();
+
+  const header = ["ID", "Name", "Phone", "Email", "Segment", "Business", "PIN", "Orders", "Total Spent (INR)", "Joined"]
+    .map(escapeCsvCell)
+    .join(",");
+  const lines = (res.results || []).map((c) =>
+    [
+      c.id, c.full_name, c.phone, c.email || "", c.customer_type, c.business_name || "",
+      c.pincode || "", c.total_orders, ((c.total_spent_paise || 0) / 100).toFixed(2), c.created_at
+    ].map(escapeCsvCell).join(",")
+  );
+
+  await writeAuditLog(env, request, {
+    actorUserId: auth.user.id,
+    action: "customers_csv_export",
+    entityType: "report",
+    summary: `Exported ${lines.length} customers to CSV`
+  });
+
+  return csvResponse(request, env, `jothiz-customers-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...lines].join("\r\n"));
+}
+
+/* ==================== ENQUIRIES ==================== */
+
 export async function handleAdminEnquiries(request, env) {
   const auth = await requireAuth(request, env, "staff");
   if (auth.error) return auth.error;
 
-  const res = await env.DB.prepare(
-    `SELECT id, inquiry_type, name, phone, email, business_type, location_city, required_qty_kg, message, status, admin_note, created_at
-     FROM enquiries ORDER BY created_at DESC LIMIT 100`
-  ).all();
+  const url = new URL(request.url);
+  const status = url.searchParams.get("status") || "";
+  const { limit, offset, search } = parsePagination(url, 50, 200);
 
-  return jsonResponse(request, env, { ok: true, enquiries: res.results || [] });
+  const clauses = [];
+  const params = [];
+  if (VALID_ENQUIRY_STATUSES.includes(status)) {
+    clauses.push("status = ?");
+    params.push(status);
+  }
+  if (search) {
+    clauses.push("(name LIKE ? OR phone LIKE ? OR location_city LIKE ? OR message LIKE ?)");
+    const like = `%${search}%`;
+    params.push(like, like, like, like);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+
+  const [countRow, res] = await Promise.all([
+    env.DB.prepare(`SELECT COUNT(*) AS total FROM enquiries ${where}`).bind(...params).first(),
+    env.DB.prepare(
+      `SELECT id, inquiry_type, name, phone, email, business_type, location_city,
+              required_qty_kg, message, status, admin_note, utm_source, created_at, updated_at
+       FROM enquiries ${where}
+       ORDER BY created_at DESC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(...params, limit, offset)
+      .all()
+  ]);
+
+  return jsonResponse(request, env, { ok: true, total: countRow?.total || 0, enquiries: res.results || [] });
 }
 
 export async function handleAdminUpdateEnquiry(request, env, idRaw) {
@@ -478,7 +962,14 @@ export async function handleAdminUpdateEnquiry(request, env, idRaw) {
 
   const id = parsePositiveInt(idRaw);
   if (!id) return errorResponse(request, env, "Invalid ID.", 400, "INVALID_ID");
-  const body = await readJsonBody(request, 4096);
+
+  let body;
+  try {
+    body = await readJsonBody(request, 4096);
+  } catch (err) {
+    return mapBodyError(request, env, err);
+  }
+
   const status = VALID_ENQUIRY_STATUSES.includes(body.status) ? body.status : null;
   if (!status) return errorResponse(request, env, "Invalid status.", 400, "INVALID_STATUS");
 
@@ -486,14 +977,24 @@ export async function handleAdminUpdateEnquiry(request, env, idRaw) {
     .bind(status, cleanText(body.admin_note || "", 300), new Date().toISOString(), id)
     .run();
 
+  await writeAuditLog(env, request, {
+    actorUserId: auth.user.id,
+    action: "enquiry_updated",
+    entityType: "enquiry",
+    entityId: id,
+    summary: `Enquiry #${id} -> ${status}`
+  });
+
   return jsonResponse(request, env, { ok: true });
 }
+
+/* ==================== MARKETING EXPENSES ==================== */
 
 export async function handleAdminListExpenses(request, env) {
   const auth = await requireAuth(request, env, "admin");
   if (auth.error) return auth.error;
   const res = await env.DB.prepare(
-    "SELECT id, expense_date, channel, campaign_name, amount_paise, leads_count, notes, created_at FROM marketing_expenses ORDER BY expense_date DESC, id DESC LIMIT 100"
+    "SELECT id, expense_date, channel, campaign_name, amount_paise, leads_count, notes, created_at FROM marketing_expenses ORDER BY expense_date DESC, id DESC LIMIT 200"
   ).all();
   return jsonResponse(request, env, {
     ok: true,
@@ -504,7 +1005,14 @@ export async function handleAdminListExpenses(request, env) {
 export async function handleAdminAddExpense(request, env) {
   const auth = await requireAuth(request, env, "admin");
   if (auth.error) return auth.error;
-  const body = await readJsonBody(request, 4096);
+
+  let body;
+  try {
+    body = await readJsonBody(request, 4096);
+  } catch (err) {
+    return mapBodyError(request, env, err);
+  }
+
   const expenseDate = /^\d{4}-\d{2}-\d{2}$/.test(body.expense_date || "") ? body.expense_date : "";
   const channel = cleanText(body.channel, 60);
   const amountInr = parseNonNegativeNumber(body.amount_inr, 1000000);
@@ -530,19 +1038,37 @@ export async function handleAdminAddExpense(request, env) {
   return jsonResponse(request, env, { ok: true, id: ins.meta.last_row_id }, 201);
 }
 
+/* ==================== BLOG CMS ==================== */
+
 export async function handleAdminListBlog(request, env) {
   const auth = await requireAuth(request, env, "editor");
   if (auth.error) return auth.error;
   const res = await env.DB.prepare(
-    "SELECT id, slug, lang, title, category, is_published, published_at, updated_at FROM blog_posts ORDER BY updated_at DESC LIMIT 100"
+    "SELECT id, slug, lang, title, category, excerpt, is_published, published_at, updated_at FROM blog_posts ORDER BY updated_at DESC LIMIT 100"
   ).all();
   return jsonResponse(request, env, { ok: true, posts: res.results || [] });
+}
+
+export async function handleAdminGetBlog(request, env, rawSlug) {
+  const auth = await requireAuth(request, env, "editor");
+  if (auth.error) return auth.error;
+  const slug = normalizeSlug(rawSlug);
+  if (!slug) return errorResponse(request, env, "Invalid slug.", 400, "INVALID_SLUG");
+  const post = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ? LIMIT 1").bind(slug).first();
+  if (!post) return errorResponse(request, env, "Post not found.", 404, "NOT_FOUND");
+  return jsonResponse(request, env, { ok: true, post });
 }
 
 export async function handleAdminSaveBlog(request, env) {
   const auth = await requireAuth(request, env, "editor");
   if (auth.error) return auth.error;
-  const body = await readJsonBody(request, 65536);
+
+  let body;
+  try {
+    body = await readJsonBody(request, 65536);
+  } catch (err) {
+    return mapBodyError(request, env, err);
+  }
 
   const slug = normalizeSlug(body.slug || body.title || "");
   const lang = body.lang === "ta" ? "ta" : "en";
@@ -581,15 +1107,68 @@ export async function handleAdminSaveBlog(request, env) {
   return jsonResponse(request, env, { ok: true, slug });
 }
 
+export async function handleAdminDeleteBlog(request, env, rawSlug) {
+  const auth = await requireAuth(request, env, "admin");
+  if (auth.error) return auth.error;
+  const slug = normalizeSlug(rawSlug);
+  if (!slug) return errorResponse(request, env, "Invalid slug.", 400, "INVALID_SLUG");
+  await env.DB.prepare("DELETE FROM blog_posts WHERE slug = ?").bind(slug).run();
+  await writeAuditLog(env, request, {
+    actorUserId: auth.user.id,
+    action: "blog_deleted",
+    entityType: "blog_post",
+    entityId: slug,
+    summary: `Deleted blog post ${slug}`
+  });
+  return jsonResponse(request, env, { ok: true, slug });
+}
+
+/* ==================== AUDIT LOGS & USERS ==================== */
+
 export async function handleAdminAuditLogs(request, env) {
   const auth = await requireAuth(request, env, "admin");
   if (auth.error) return auth.error;
+
+  const url = new URL(request.url);
+  const { limit, offset, search } = parsePagination(url, 50, 200);
+  const action = cleanText(url.searchParams.get("action") || "", 80);
+
+  const clauses = [];
+  const params = [];
+  if (action) {
+    clauses.push("a.action = ?");
+    params.push(action);
+  }
+  if (search) {
+    clauses.push("(a.summary LIKE ? OR a.entity_id LIKE ? OR u.email LIKE ?)");
+    const like = `%${search}%`;
+    params.push(like, like, like);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+
+  const [countRow, res] = await Promise.all([
+    env.DB.prepare(`SELECT COUNT(*) AS total FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_user_id ${where}`).bind(...params).first(),
+    env.DB.prepare(
+      `SELECT a.id, a.action, a.entity_type, a.entity_id, a.summary, a.ip_prefix, a.created_at, u.email AS actor_email
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.actor_user_id
+       ${where}
+       ORDER BY a.created_at DESC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(...params, limit, offset)
+      .all()
+  ]);
+
+  return jsonResponse(request, env, { ok: true, total: countRow?.total || 0, logs: res.results || [] });
+}
+
+export async function handleAdminListUsers(request, env) {
+  const auth = await requireAuth(request, env, "owner");
+  if (auth.error) return auth.error;
+  // NEVER return password_hash
   const res = await env.DB.prepare(
-    `SELECT a.id, a.action, a.entity_type, a.entity_id, a.summary, a.ip_prefix, a.created_at, u.email AS actor_email
-     FROM audit_logs a
-     LEFT JOIN users u ON u.id = a.actor_user_id
-     ORDER BY a.created_at DESC
-     LIMIT 100`
+    "SELECT id, email, full_name, role, is_active, last_login_at, created_at FROM users ORDER BY id ASC"
   ).all();
-  return jsonResponse(request, env, { ok: true, logs: res.results || [] });
+  return jsonResponse(request, env, { ok: true, users: res.results || [] });
 }

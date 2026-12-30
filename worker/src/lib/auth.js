@@ -59,7 +59,7 @@ export async function verifyPassword(password, storedHash) {
 }
 
 export function extractSessionToken(request) {
-  // Prefer HttpOnly cookie; also allow Bearer header for cross-origin API testing
+  // Prefer HttpOnly cookie; also allow Bearer header for API testing
   const cookieHeader = request.headers.get("Cookie") || "";
   const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE_NAME}=([^;]+)`));
   if (match && match[1]) return match[1].trim();
@@ -72,15 +72,26 @@ export function extractSessionToken(request) {
   return null;
 }
 
+function getCookieDomain(env) {
+  const domain = (env.SESSION_COOKIE_DOMAIN || "").trim();
+  if (!domain || !/^\.?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(domain)) return "";
+  return domain;
+}
+
 export function buildSessionCookie(token, env) {
   const maxAge = SESSION_TTL_HOURS * 3600;
   const isDev = env.ENVIRONMENT === "development";
+  const domain = !isDev ? getCookieDomain(env) : "";
+  // When sharing a parent domain (e.g. .jothiz.com for jothiz.com + api.jothiz.com),
+  // SameSite=Lax works across subdomains and avoids third-party cookie blocking.
+  const sameSite = isDev ? "Lax" : domain ? "Lax" : "None";
   const attrs = [
     `${SESSION_COOKIE_NAME}=${token}`,
     "Path=/",
+    domain ? `Domain=${domain}` : "",
     `Max-Age=${maxAge}`,
     "HttpOnly",
-    isDev ? "SameSite=Lax" : "SameSite=None",
+    `SameSite=${sameSite}`,
     isDev ? "" : "Secure"
   ].filter(Boolean);
   return attrs.join("; ");
@@ -88,14 +99,17 @@ export function buildSessionCookie(token, env) {
 
 export function buildClearSessionCookie(env) {
   const isDev = env.ENVIRONMENT === "development";
+  const domain = !isDev ? getCookieDomain(env) : "";
+  const sameSite = isDev ? "Lax" : domain ? "Lax" : "None";
   return [
     `${SESSION_COOKIE_NAME}=`,
     "Path=/",
+    domain ? `Domain=${domain}` : "",
     "Max-Age=0",
     "HttpOnly",
-    isDev ? "SameSite=Lax" : "SameSite=None",
+    `SameSite=${sameSite}`,
     isDev ? "" : "Secure"
-  ].join("; ");
+  ].filter(Boolean).join("; ");
 }
 
 export async function createSession(env, request, userId) {
@@ -108,6 +122,13 @@ export async function createSession(env, request, userId) {
   )
     .bind(userId, tokenHash, expiresAt, getIpPrefix(request), ua)
     .run();
+
+  // Opportunistic expired-session hygiene
+  env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?")
+    .bind(new Date().toISOString())
+    .run()
+    .catch(() => {});
+
   return { rawToken, expiresAt };
 }
 

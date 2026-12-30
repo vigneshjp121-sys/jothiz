@@ -1,25 +1,39 @@
-# JOTHIZ — Security Report
+# JOTHIZ — Security Report (OWASP-Aligned)
 
-## Implemented Controls (OWASP-Aligned)
-1. **XSS Prevention:** Strict `escapeHtml()` helper in `app.js`, `admin/admin.js`, and `blog/` pages; `cleanText()`/`cleanMarkdown()` server-side sanitization; eliminated raw `innerHTML` interpolation of `localStorage` data.
-2. **SQL Injection Prevention:** 100% parameterized prepared statements (`.bind(...)`) across all Cloudflare D1 queries in `worker/src/routes/`.
-3. **Server-Side Price & Integrity Validation:** `worker/src/lib/pricing.js` recomputes weights, tier discounts, subtotals, and totals exclusively from D1 records. Client-supplied price fields are ignored.
-4. **Duplicate Order Prevention:** Required `Idempotency-Key` header/field enforced by `UNIQUE` DB constraint on `orders.idempotency_key` + submit-button lock.
-5. **Authentication & RBAC:**
-   - PBKDF2-SHA256 password hashing (100,000 iterations, random 16-byte salt) via Web Crypto API.
-   - Timing-safe digest comparison.
-   - Opaque CSPRNG 256-bit session tokens stored only as SHA-256 hashes in D1 (`sessions`).
-   - HttpOnly, Secure, SameSite cookies (`SameSite=None; Secure` in prod for cross-subdomain API, `Lax` in dev).
-   - Account lockout after 5 consecutive failed login attempts (15 min cooldown).
-   - Strict role hierarchy (`staff < editor < admin < owner`) checked server-side on every admin route.
-6. **Unauthorized Order Lookup Protection:** `/api/orders/track` requires BOTH `order_ref` AND matching normalized 10-digit `customer_phone`.
-7. **HTTP Security Headers (Edge & Worker):** Configured separately in `_headers` (Cloudflare Pages) and `worker/src/lib/response.js` (Worker API): `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and `Content-Security-Policy` with `frame-ancestors 'none'`.
-8. **CSV Formula Injection Protection:** `escapeCsvCell()` prefixes cells starting with `=`, `+`, `-`, `@`, tab, or CR with `'`.
-9. **Rate Limiting & Anti-Spam:** D1-backed fixed-window rate limiter on login, orders, tracking, quote, enquiries, and newsletter; hidden honeypot fields; optional server-side reCAPTCHA v3 verification (`RECAPTCHA_SECRET_KEY`).
-10. **Privacy & Logging Hygiene:** Truncated IP prefixes (`/24` IPv4, `/48` IPv6) in sessions & audit logs; zero stack traces leaked in HTTP 500 responses; analytics module enforces an explicit non-PII key allow-list.
+## Implemented Controls
+1. **Authentication & Sessions (`worker/src/lib/auth.js`):**
+   - PBKDF2-SHA256 (100,000 iterations, random 16-byte salt) + timing-safe compare.
+   - 256-bit opaque session tokens stored strictly as SHA-256 hashes in D1.
+   - `HttpOnly`, `Secure` cookies with `SESSION_COOKIE_DOMAIN=.jothiz.com` support in production (`SameSite=Lax` across `jothiz.com` & `api.jothiz.com`!).
+   - Account lockout after 5 failed attempts (15 min cooldown) + atomic fail-closed rate limiter (`10 / 15m`) on `/api/admin/login`.
+   - Opportunistic cleanup of expired sessions on login.
+2. **Authorization (RBAC):** Server-side hierarchy (`staff < editor < admin < owner`) enforced on every `/api/admin/*` route. Password hashes are never returned.
+3. **CSRF & CORS Protection (`worker/src/lib/response.js`):**
+   - Explicit allow-list CORS (`ALLOWED_ORIGINS`; localhost allowed strictly when `ENVIRONMENT === "development"`).
+   - `isValidMutationOrigin()` rejects state-changing browser requests carrying a disallowed `Origin` header (`403 CSRF_ORIGIN_DENIED`).
+4. **XSS Prevention:**
+   - React JSX escaping everywhere; blog Markdown rendered via `SafeMarkdown` AST JSX (zero `dangerouslySetInnerHTML` for user/CMS content).
+   - Server-side `cleanText()` and `cleanMarkdown()` sanitization.
+   - `JsonLd` escapes `<` as `\u003c`.
+5. **SQL Injection Prevention:** 100% parameterized `.bind(...)` prepared statements across every D1 query.
+6. **Price Manipulation & Race Conditions:**
+   - Server recomputes all totals, discounts, and delivery fees solely from D1.
+   - Delivery zone `min_weight_kg` / `max_weight_kg` bounds enforced server-side.
+   - Required `Idempotency-Key` with graceful concurrent `UNIQUE` conflict handling.
+   - Atomic conditional stock deduction (`WHERE stock_kg >= ?`) + rollback on error + duplicate-guarded cancellation restock.
+7. **Bot & Spam Protection:** Honeypot fields on forms, optional server-side reCAPTCHA v3 on both `/api/enquiries` and `/api/orders`, lazy-loaded reCAPTCHA script.
+8. **CSV Formula Injection:** `escapeCsvCell()` neutralizes cells starting with `=`, `+`, `-`, `@`, tab, or CR.
+9. **HTTP Security Headers (`public/_headers` + Worker):** HSTS (`preload`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` (`frame-ancestors 'none'`).
+10. **Privacy & Logging Hygiene:** Truncated IP prefixes (`/24` IPv4, `/48` IPv6), zero stack traces returned in 500 responses, analytics PII allow-list, Consent Mode v2 denied by default.
+11. **Order Lookup Protection:** `/api/orders/track` requires BOTH `order_ref` AND matching 10-digit `customer_phone`.
 
-## Remaining Hardening Recommendations (Post-Deploy)
-- Move inline `<script>` blocks in `blog/*.html` to external JS files to drop `'unsafe-inline'` from `script-src` CSP completely.
-- Enable Cloudflare WAF / Bot Fight Mode (free tier) in front of `jothiz.com` and `api.jothiz.com`.
-- Configure `RECAPTCHA_SECRET_KEY` as a Worker secret once ready.
-- Rotate any Formspree endpoint or disable Formspree fallback after Worker API is live.
+## Known Trade-offs & Post-Deploy Hardening
+- **CSP `'unsafe-inline'` for `script-src`:** Next.js static export (`output: "export"`) emits small inline hydration scripts (`__next_f`). For strict nonce-based CSP without `'unsafe-inline'`, deploy a Cloudflare Pages Function middleware (`functions/_middleware.ts`) to inject per-request nonces into HTML responses.
+- Enable **Cloudflare WAF / Bot Fight Mode** (free tier) in front of `jothiz.com` and `api.jothiz.com`.
+- Configure `RECAPTCHA_SECRET_KEY` as a Worker secret in staging/production.
+- Retire the Formspree fallback once `api.jothiz.com` is live.
+- Run `npm.cmd audit` inside both root and `worker/` before production go-live.
+
+## Dependency Audit Snapshot (30 Dec 2026)
+- **`worker/` (`npm.cmd audit --omit=dev`):** **0 vulnerabilities**.
+- **Root (`npm.cmd audit --omit=dev`):** 4 advisories reported (1 moderate, 3 high) — `postcss` (transitive under `next@15.5.31`, build-time CSS processing), `sharp` (dev-time local image optimization script, not shipped to browser), and `zod@3` (DoS hardening in `zod@4`). All automatic fixes require major-version breaking upgrades (`next@16`, `zod@4`, `sharp@0.35`). Tracked for planned post-migration major bump rather than forcing unverified breaking changes.

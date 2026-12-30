@@ -6,10 +6,11 @@
 export function resolveTierRatePerKgPaise(totalWeightKg, activeTiers) {
   // Sort descending by min_weight_kg so the highest eligible tier wins
   const sorted = [...activeTiers].sort((a, b) => b.min_weight_kg - a.min_weight_kg);
+  const w = Number(Number(totalWeightKg).toFixed(3));
   for (const tier of sorted) {
     if (
-      totalWeightKg >= tier.min_weight_kg &&
-      (tier.max_weight_kg === null || tier.max_weight_kg === undefined || totalWeightKg <= tier.max_weight_kg)
+      w >= tier.min_weight_kg &&
+      (tier.max_weight_kg === null || tier.max_weight_kg === undefined || w <= tier.max_weight_kg)
     ) {
       return { ratePerKgPaise: tier.rate_per_kg_paise, tierName: tier.tier_name };
     }
@@ -24,6 +25,27 @@ export function calculateDeliveryFeePaise(zone, totalWeightKg) {
   return Math.max(0, Math.round(flat + perKg * totalWeightKg));
 }
 
+export function validateZoneWeightBounds(zone, totalWeightKg) {
+  if (!zone) return { ok: true };
+  const minW = zone.min_weight_kg !== null && zone.min_weight_kg !== undefined ? Number(zone.min_weight_kg) : 0;
+  const maxW = zone.max_weight_kg !== null && zone.max_weight_kg !== undefined ? Number(zone.max_weight_kg) : null;
+  if (totalWeightKg < minW) {
+    return {
+      ok: false,
+      code: "ZONE_MIN_WEIGHT",
+      message: `${zone.label_en || "Selected delivery method"} requires a minimum order weight of ${minW} kg.`
+    };
+  }
+  if (maxW !== null && totalWeightKg > maxW) {
+    return {
+      ok: false,
+      code: "ZONE_MAX_WEIGHT",
+      message: `${zone.label_en || "Selected delivery method"} supports up to ${maxW} kg. Please choose Lorry Parcel or another eligible option.`
+    };
+  }
+  return { ok: true };
+}
+
 /**
  * Compute an authoritative order quote purely from database records.
  * @param {Array<{variantId:number, quantity:number}>} requestedItems
@@ -31,8 +53,16 @@ export function calculateDeliveryFeePaise(zone, totalWeightKg) {
  * @param {Array} dbTiers active pricing_tiers rows
  * @param {Object} dbZone matched delivery_zones row
  * @param {number} minOrderWeightKg
+ * @param {boolean} enforceZoneBounds
  */
-export function computeOrderQuote({ requestedItems, dbVariants, dbTiers, dbZone, minOrderWeightKg = 5 }) {
+export function computeOrderQuote({
+  requestedItems,
+  dbVariants,
+  dbTiers,
+  dbZone,
+  minOrderWeightKg = 5,
+  enforceZoneBounds = false
+}) {
   if (!Array.isArray(requestedItems) || requestedItems.length === 0) {
     return { ok: false, code: "EMPTY_CART", message: "Cart must contain at least one item." };
   }
@@ -86,6 +116,11 @@ export function computeOrderQuote({ requestedItems, dbVariants, dbTiers, dbZone,
       code: "BELOW_MOQ",
       message: `Minimum order quantity is ${minOrderWeightKg} kg.`
     };
+  }
+
+  if (enforceZoneBounds && dbZone) {
+    const zCheck = validateZoneWeightBounds(dbZone, totalWeightKg);
+    if (!zCheck.ok) return zCheck;
   }
 
   const tier = resolveTierRatePerKgPaise(totalWeightKg, dbTiers);
