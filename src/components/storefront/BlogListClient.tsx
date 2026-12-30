@@ -8,8 +8,10 @@ import { FALLBACK_BLOG_POSTS } from "@/lib/blog-fallback";
 import { SITE_CONFIG } from "@/lib/config";
 import { cn, formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { useStorefront } from "@/context/StorefrontContext";
 
 export function BlogListClient() {
+  const { t } = useStorefront();
   const [posts, setPosts] = useState<BlogPostSummary[]>(FALLBACK_BLOG_POSTS);
   const [langFilter, setLangFilter] = useState<"all" | "en" | "ta">("all");
   const staticSlugs = new Set(FALLBACK_BLOG_POSTS.map((p) => p.slug));
@@ -37,7 +39,7 @@ export function BlogListClient() {
       <div className="flex flex-wrap gap-2">
         {(
           [
-            ["all", "All Articles"],
+            ["all", t("அனைத்து கட்டுரைகள்", "All Articles")],
             ["en", "English"],
             ["ta", "தமிழ்"]
           ] as const
@@ -84,7 +86,7 @@ export function BlogListClient() {
                   href={href}
                   className="inline-flex items-center gap-1 font-semibold text-brand-green hover:underline"
                 >
-                  Read Article <ArrowRight className="h-3.5 w-3.5" />
+                  {t("கட்டுரையைப் படிக்க", "Read Article")} <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </article>

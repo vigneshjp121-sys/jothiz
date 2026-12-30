@@ -326,14 +326,14 @@ export function CheckoutModal() {
           <span className="text-brand-brown">{t("விலை சுருக்கம்", "Order Summary")}</span>
           {quoteLoading ? (
             <span className="inline-flex items-center gap-1 text-brand-muted">
-              <Loader2 className="h-3 w-3 animate-spin" /> Verifying...
+              <Loader2 className="h-3 w-3 animate-spin" /> {t("சரிபார்க்கிறது...", "Verifying...")}
             </span>
           ) : serverQuote ? (
             <span className="inline-flex items-center gap-1 text-whatsapp">
-              <CheckCircle2 className="h-3 w-3" /> Server-Verified
+              <CheckCircle2 className="h-3 w-3" /> {t("சர்வர் சரிபார்க்கப்பட்டது", "Server-Verified")}
             </span>
           ) : (
-            <span className="text-brand-muted">Estimate</span>
+            <span className="text-brand-muted">{t("மதிப்பீடு", "Estimate")}</span>
           )}
         </div>
         <div className="flex justify-between">

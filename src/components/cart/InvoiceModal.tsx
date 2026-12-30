@@ -65,9 +65,9 @@ export function InvoiceModal() {
           <table className="w-full text-sm">
             <thead className="bg-brand-cream text-brand-brown text-xs">
               <tr>
-                <th className="text-left p-2.5">Item</th>
-                <th className="text-center p-2.5">Qty</th>
-                <th className="text-right p-2.5">Total</th>
+                <th className="text-left p-2.5">{t("பொருள்", "Item")}</th>
+                <th className="text-center p-2.5">{t("எண்ணிக்கை", "Qty")}</th>
+                <th className="text-right p-2.5">{t("தொகை", "Total")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-brand-border">
@@ -87,25 +87,28 @@ export function InvoiceModal() {
 
         <div className="space-y-1.5 text-sm">
           <div className="flex justify-between">
-            <span className="text-brand-muted">Total Weight</span>
+            <span className="text-brand-muted">{t("மொத்த எடை", "Total Weight")}</span>
             <strong>{invoiceOrder.totalWeightKg} kg</strong>
           </div>
           {invoiceOrder.discount > 0 ? (
             <div className="flex justify-between text-whatsapp font-semibold">
-              <span>Bulk Discount</span>
+              <span>{t("மொத்த தள்ளுபடி", "Bulk Discount")}</span>
               <span>−{formatInr(invoiceOrder.discount)}</span>
             </div>
           ) : null}
           <div className="flex justify-between text-base font-bold text-brand-green pt-1.5 border-t border-brand-border">
-            <span>Sugar Total (excl. freight)</span>
+            <span>{t("சர்க்கரை தொகை (வாடகை தனி)", "Sugar Total (excl. freight)")}</span>
             <span>{formatInr(invoiceOrder.subtotal)}</span>
           </div>
         </div>
 
         <p className="text-xs text-brand-muted">
           {invoiceOrder.serverVerified
-            ? "Verified by JOTHIZ server pricing engine."
-            : "Tap WhatsApp below to confirm your order and receive live weighing & delivery details."}
+            ? t("JOTHIZ சர்வர் விலை இயந்திரத்தால் சரிபார்க்கப்பட்டது.", "Verified by JOTHIZ server pricing engine.")
+            : t(
+                "உங்கள் ஆர்டரை உறுதி செய்யவும் எடை & டெலிவரி விவரங்களைப் பெறவும் கீழே WhatsApp-ஐ அழுத்தவும்.",
+                "Tap WhatsApp below to confirm your order and receive live weighing & delivery details."
+              )}
         </p>
 
         <div className="no-print flex flex-wrap gap-2.5 pt-2">

@@ -6,6 +6,7 @@ import { MessageCircle } from "lucide-react";
 import { buildWhatsAppUrl } from "@/lib/config";
 import { getConsent, setConsent } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
+import { useStorefront } from "@/context/StorefrontContext";
 
 export function MobileStickyWhatsApp() {
   return (
@@ -23,6 +24,7 @@ export function MobileStickyWhatsApp() {
 }
 
 export function ConsentBanner() {
+  const { t } = useStorefront();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -40,10 +42,12 @@ export function ConsentBanner() {
       className="consent-banner fixed bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-50 rounded-2xl border border-brand-border bg-white p-4 shadow-2xl"
     >
       <p className="text-xs text-brand-text leading-relaxed">
-        We use privacy-friendly cookies for analytics to improve JOTHIZ. No phone numbers, emails,
-        or personal addresses are shared with advertisers.{" "}
+        {t(
+          "தளத்தை மேம்படுத்த தனியுரிமை-நட்பு பகுப்பாய்வு குக்கீகளை மட்டுமே பயன்படுத்துகிறோம். தொலைபேசி எண், மின்னஞ்சல் அல்லது முகவரி விளம்பரதாரர்களுடன் பகிரப்படாது. ",
+          "We use privacy-friendly cookies for analytics to improve JOTHIZ. No phone numbers, emails, or personal addresses are shared with advertisers. "
+        )}
         <Link href="/privacy-policy" className="font-semibold text-brand-green underline">
-          Privacy Policy
+          {t("தனியுரிமைக் கொள்கை", "Privacy Policy")}
         </Link>
       </p>
       <div className="flex items-center gap-2 mt-3">
@@ -55,7 +59,7 @@ export function ConsentBanner() {
             setVisible(false);
           }}
         >
-          Essential Only
+          {t("அத்தியாவசியம் மட்டும்", "Essential Only")}
         </Button>
         <Button
           size="sm"
@@ -64,7 +68,7 @@ export function ConsentBanner() {
             setVisible(false);
           }}
         >
-          Accept Analytics
+          {t("ஏற்கவும்", "Accept Analytics")}
         </Button>
       </div>
     </div>
@@ -78,6 +82,7 @@ export function ToastNotice({
   message: string | null;
   onViewCart?: () => void;
 }) {
+  const { t } = useStorefront();
   if (!message) return null;
   return (
     <div
@@ -92,7 +97,7 @@ export function ToastNotice({
           onClick={onViewCart}
           className="text-xs font-bold text-brand-gold-soft underline whitespace-nowrap cursor-pointer hover:text-white"
         >
-          View Cart
+          {t("கூடையைப் பார்க்க", "View Cart")}
         </button>
       ) : null}
     </div>
