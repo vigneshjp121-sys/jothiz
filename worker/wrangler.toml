@@ -7,7 +7,7 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "jothiz-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "4ac77ce6-f51c-4e58-a33e-5f752e4970ee"
 migrations_dir = "../migrations"
 
 [vars]
@@ -20,14 +20,14 @@ SESSION_COOKIE_DOMAIN = ".jothiz.com"
 [env.staging]
 name = "jothiz-api-staging"
 [env.staging.vars]
-ALLOWED_ORIGINS = "https://staging.jothiz-web.pages.dev"
+ALLOWED_ORIGINS = "https://staging.jothiz-web.pages.dev,http://localhost:3000"
 ENVIRONMENT = "staging"
 SESSION_COOKIE_DOMAIN = ""
 
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "jothiz-db-staging"
-database_id = "REPLACE_WITH_STAGING_D1_DATABASE_ID"
+database_id = "be36241e-f3c9-4705-ad54-e5e044039d2f"
 migrations_dir = "../migrations"
 
 # Set secrets via `npx wrangler secret put <NAME>`:
@@ -35,3 +35,5 @@ migrations_dir = "../migrations"
 # - META_CAPI_ACCESS_TOKEN (optional; enables Meta Conversions API forwarding)
 # - META_PIXEL_ID (optional; paired with META_CAPI_ACCESS_TOKEN)
 # - NOTIFICATION_WEBHOOK_URL (optional; order alert webhook)
+
+
