@@ -1,22 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Poppins, Noto_Sans_Tamil } from "next/font/google";
+import "@fontsource/poppins/400.css";
+import "@fontsource/poppins/500.css";
+import "@fontsource/poppins/600.css";
+import "@fontsource/poppins/700.css";
+import "@fontsource/noto-sans-tamil/400.css";
+import "@fontsource/noto-sans-tamil/500.css";
+import "@fontsource/noto-sans-tamil/600.css";
+import "@fontsource/noto-sans-tamil/700.css";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { SITE_CONFIG } from "@/lib/config";
 import "./globals.css";
-
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-poppins",
-  display: "swap"
-});
-
-const notoTamil = Noto_Sans_Tamil({
-  subsets: ["tamil"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-noto-tamil",
-  display: "swap"
-});
 
 export const viewport: Viewport = {
   themeColor: "#254B32",
@@ -50,7 +43,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ta" className={`${poppins.variable} ${notoTamil.variable}`}>
+    <html lang="ta">
       <body className="min-h-screen antialiased bg-brand-cream text-brand-text">
         <AppProviders>{children}</AppProviders>
       </body>
