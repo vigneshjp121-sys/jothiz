@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type {
   CartItem,
   CartSummary,
@@ -28,6 +28,121 @@ import { newIdempotencyKey } from "@/lib/utils";
 
 const LANG_KEY = "jothiz_lang_v1";
 const CART_KEY = "jothiz_cart_v4";
+
+interface BrowserSnapshot {
+  lang: Lang;
+  cart: CartItem[];
+  hydrated: boolean;
+}
+
+function parseStoredCart(raw: string): CartItem[] | null {
+  const parsed = JSON.parse(raw) as unknown;
+  if (!Array.isArray(parsed)) return null;
+  return parsed.filter(
+    (i): i is CartItem =>
+      Boolean(i) &&
+      Number.isInteger((i as CartItem).variantId) &&
+      Number.isInteger((i as CartItem).qty) &&
+      (i as CartItem).qty > 0
+  );
+}
+
+// One store per provider. The server snapshot never reads browser APIs.
+// The client restores localStorage only when React subscribes after hydration.
+function createBrowserStore() {
+  const initialSnapshot: BrowserSnapshot = { lang: "ta", cart: [], hydrated: false };
+  let snapshot = initialSnapshot;
+  let hydrated = false;
+  const listeners = new Set<() => void>();
+
+  function publish(next: BrowserSnapshot) {
+    if (snapshot.lang === next.lang && snapshot.cart === next.cart && snapshot.hydrated === next.hydrated) return;
+    snapshot = next;
+    listeners.forEach((listener) => listener());
+  }
+
+  function hydrate() {
+    let lang = snapshot.lang;
+    let cart = snapshot.cart;
+    try {
+      const q = new URLSearchParams(window.location.search).get("lang");
+      const saved = localStorage.getItem(LANG_KEY);
+      if (q === "en" || q === "ta") {
+        lang = q;
+        localStorage.setItem(LANG_KEY, q);
+        document.documentElement.lang = q;
+      } else if (saved === "en" || saved === "ta") {
+        lang = saved;
+        document.documentElement.lang = saved;
+      }
+    } catch {
+      // Storage may be unavailable.
+    }
+    try {
+      const raw = localStorage.getItem(CART_KEY);
+      if (raw) cart = parseStoredCart(raw) ?? cart;
+    } catch {
+      // Ignore malformed storage.
+    }
+    publish({ lang, cart, hydrated: true });
+  }
+
+  function onStorage(e: StorageEvent) {
+    try {
+      if (e.key === LANG_KEY && (e.newValue === "ta" || e.newValue === "en")) {
+        document.documentElement.lang = e.newValue;
+        publish({ ...snapshot, lang: e.newValue });
+      } else if (e.key === CART_KEY && e.newValue) {
+        const cart = parseStoredCart(e.newValue);
+        if (cart) publish({ ...snapshot, cart });
+      }
+    } catch {
+      // Ignore malformed cross-tab data.
+    }
+  }
+
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
+    if (listeners.size === 1) {
+      window.addEventListener("storage", onStorage);
+      if (!hydrated) {
+        hydrated = true;
+        hydrate();
+      }
+    }
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) window.removeEventListener("storage", onStorage);
+    };
+  }
+
+  function setLang(lang: Lang) {
+    publish({ ...snapshot, lang });
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch {
+      // Keep the in-memory setting.
+    }
+    if (typeof document !== "undefined") document.documentElement.lang = lang;
+  }
+
+  function persistCart(cart: CartItem[]) {
+    publish({ ...snapshot, cart });
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    } catch {
+      // Keep the in-memory cart.
+    }
+  }
+
+  return {
+    subscribe,
+    getSnapshot: () => snapshot,
+    getServerSnapshot: () => initialSnapshot,
+    setLang,
+    persistCart
+  };
+}
 
 interface StorefrontContextValue {
   lang: Lang;
@@ -76,14 +191,20 @@ interface StorefrontContextValue {
 const StorefrontContext = createContext<StorefrontContextValue | null>(null);
 
 export function StorefrontProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("ta");
+  const [browserStore] = useState(createBrowserStore);
+  const { lang, cart, hydrated: browserHydrated } = useSyncExternalStore(
+    browserStore.subscribe,
+    browserStore.getSnapshot,
+    browserStore.getServerSnapshot
+  );
+  const { setLang, persistCart } = browserStore;
   const [products, setProducts] = useState<Product[]>(FALLBACK_PRODUCTS);
   const [pricingTiers, setPricingTiers] = useState<PricingTier[]>(FALLBACK_PRICING_TIERS);
   const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>(FALLBACK_DELIVERY_ZONES);
   const [enforceInventory, setEnforceInventory] = useState(false);
-  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogSettled, setCatalogSettled] = useState(false);
+  const catalogLoading = browserHydrated && Boolean(SITE_CONFIG.apiBaseUrl) && !catalogSettled;
 
-  const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [variantModalProduct, setVariantModalProduct] = useState<Product | null>(null);
   const [variantGoCheckout, setVariantGoCheckout] = useState(false);
@@ -103,73 +224,13 @@ export function StorefrontProvider({ children }: { children: React.ReactNode }) 
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Hydrate language, cart, analytics consent & UTM on client mount
+  // Initialize analytics consent & UTM on client mount
   useEffect(() => {
     initConsentDefaults();
     captureUtmParams();
     if (getConsent() === "granted") {
       loadTrackingScripts();
     }
-    try {
-      const q = new URLSearchParams(window.location.search).get("lang");
-      const saved = localStorage.getItem(LANG_KEY);
-      if (q === "en" || q === "ta") {
-        setLangState(q);
-        localStorage.setItem(LANG_KEY, q);
-        document.documentElement.lang = q;
-      } else if (saved === "en" || saved === "ta") {
-        setLangState(saved);
-        document.documentElement.lang = saved;
-      }
-    } catch {
-      // ignore
-    }
-
-    try {
-      const raw = localStorage.getItem(CART_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as unknown;
-        if (Array.isArray(parsed)) {
-          setCart(
-            parsed.filter(
-              (i): i is CartItem =>
-                Boolean(i) &&
-                Number.isInteger((i as CartItem).variantId) &&
-                Number.isInteger((i as CartItem).qty) &&
-                (i as CartItem).qty > 0
-            )
-          );
-        }
-      }
-    } catch {
-      // ignore malformed storage
-    }
-
-    // Cross-tab synchronization for cart & language
-    const onStorage = (e: StorageEvent) => {
-      try {
-        if (e.key === LANG_KEY && (e.newValue === "ta" || e.newValue === "en")) {
-          setLangState(e.newValue);
-          document.documentElement.lang = e.newValue;
-        } else if (e.key === CART_KEY && e.newValue) {
-          const parsed = JSON.parse(e.newValue) as unknown;
-          if (Array.isArray(parsed)) {
-            setCart(
-              parsed.filter(
-                (i): i is CartItem =>
-                  Boolean(i) &&
-                  Number.isInteger((i as CartItem).variantId) &&
-                  Number.isInteger((i as CartItem).qty) &&
-                  (i as CartItem).qty > 0
-              )
-            );
-          }
-        }
-      } catch {
-        // ignore malformed cross-tab data
-      }
-    };
-    window.addEventListener("storage", onStorage);
 
     // Global delegated analytics tracking for tel:/WhatsApp clicks
     const onDocClick = (e: MouseEvent) => {
@@ -183,7 +244,6 @@ export function StorefrontProvider({ children }: { children: React.ReactNode }) 
     };
     document.addEventListener("click", onDocClick);
     return () => {
-      window.removeEventListener("storage", onStorage);
       document.removeEventListener("click", onDocClick);
     };
   }, []);
@@ -192,7 +252,6 @@ export function StorefrontProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!SITE_CONFIG.apiBaseUrl) return;
     let cancelled = false;
-    setCatalogLoading(true);
     fetch(`${SITE_CONFIG.apiBaseUrl}/api/catalog`, { headers: { Accept: "application/json" } })
       .then((r) => (r.ok ? r.json() : null))
       .then(
@@ -220,32 +279,11 @@ export function StorefrontProvider({ children }: { children: React.ReactNode }) 
         // gracefully keep static fallback catalog
       })
       .finally(() => {
-        if (!cancelled) setCatalogLoading(false);
+        if (!cancelled) setCatalogSettled(true);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const persistCart = useCallback((next: CartItem[]) => {
-    setCart(next);
-    try {
-      localStorage.setItem(CART_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const setLang = useCallback((next: Lang) => {
-    setLangState(next);
-    try {
-      localStorage.setItem(LANG_KEY, next);
-    } catch {
-      // ignore
-    }
-    if (typeof document !== "undefined") {
-      document.documentElement.lang = next;
-    }
   }, []);
 
   const t = useCallback((ta: string, en: string) => (lang === "ta" ? ta : en), [lang]);

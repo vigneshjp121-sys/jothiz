@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import type { PricingTier } from "@/types";
@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/card";
 
 export default function AdminPricingPage() {
   const qc = useQueryClient();
-  const [rates, setRates] = useState<Record<number, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
 
   const query = useQuery({
@@ -18,14 +17,12 @@ export default function AdminPricingPage() {
       apiRequest<{ ok: boolean; pricing_tiers: PricingTier[] }>("/api/catalog")
   });
 
-  useEffect(() => {
-    if (!query.data?.pricing_tiers) return;
-    const next: Record<number, string> = {};
-    for (const t of query.data.pricing_tiers) {
-      if (t.id) next[t.id] = String(t.rate_per_kg_inr);
-    }
-    setRates(next);
-  }, [query.data]);
+  // Keep edits tied to the current catalog; untouched inputs use the server rate.
+  const [draft, setDraft] = useState<{
+    catalog: typeof query.data;
+    rates: Record<number, string>;
+  } | null>(null);
+  const rates = draft && draft.catalog === query.data ? draft.rates : {};
 
   const save = useMutation({
     mutationFn: () => {
@@ -79,10 +76,18 @@ export default function AdminPricingPage() {
                     type="number"
                     step="0.5"
                     min="1"
-                    value={t.id ? (rates[t.id] ?? "") : ""}
+                    value={t.id ? (rates[t.id] ?? String(t.rate_per_kg_inr)) : ""}
                     onChange={(e) => {
-                      if (!t.id) return;
-                      setRates((r) => ({ ...r, [t.id!]: e.target.value }));
+                      const id = t.id;
+                      if (!id) return;
+                      const value = e.target.value;
+                      setDraft((previous) => ({
+                        catalog: query.data,
+                        rates: {
+                          ...(previous && previous.catalog === query.data ? previous.rates : {}),
+                          [id]: value
+                        }
+                      }));
                     }}
                     className="text-right"
                   />

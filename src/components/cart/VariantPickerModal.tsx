@@ -1,31 +1,32 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import type { Product } from "@/types";
 import { useStorefront } from "@/context/StorefrontContext";
 import { formatInr, cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 
 export function VariantPickerModal() {
+  const { variantModalProduct } = useStorefront();
+  return variantModalProduct
+    ? <VariantPickerContent key={variantModalProduct.id} variantModalProduct={variantModalProduct} />
+    : null;
+}
+
+function VariantPickerContent({ variantModalProduct }: { variantModalProduct: Product }) {
   const {
     lang,
     t,
-    variantModalProduct,
     variantGoCheckout,
     closeVariantPicker,
     addToCart,
     replaceCartAndCheckout
   } = useStorefront();
 
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (variantModalProduct?.variants?.[0]) {
-      setSelectedId(variantModalProduct.variants[0].id);
-    }
-  }, [variantModalProduct]);
-
-  if (!variantModalProduct) return null;
+  const [selectedId, setSelectedId] = useState<number | null>(
+    () => variantModalProduct.variants[0]?.id ?? null
+  );
 
   return (
     <Modal

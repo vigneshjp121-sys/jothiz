@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { buildWhatsAppUrl } from "@/lib/config";
@@ -23,17 +23,29 @@ export function MobileStickyWhatsApp() {
   );
 }
 
+function subscribeConsent(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+function getConsentSnapshot() {
+  return getConsent() === "unknown";
+}
+
+function getServerConsentSnapshot() {
+  return false;
+}
+
 export function ConsentBanner() {
   const { t } = useStorefront();
-  const [visible, setVisible] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const needsConsent = useSyncExternalStore(
+    subscribeConsent,
+    getConsentSnapshot,
+    getServerConsentSnapshot
+  );
 
-  useEffect(() => {
-    if (getConsent() === "unknown") {
-      setVisible(true);
-    }
-  }, []);
-
-  if (!visible) return null;
+  if (dismissed || !needsConsent) return null;
 
   return (
     <div
@@ -56,7 +68,7 @@ export function ConsentBanner() {
           variant="outline"
           onClick={() => {
             setConsent("denied");
-            setVisible(false);
+            setDismissed(true);
           }}
         >
           {t("அத்தியாவசியம் மட்டும்", "Essential Only")}
@@ -65,7 +77,7 @@ export function ConsentBanner() {
           size="sm"
           onClick={() => {
             setConsent("granted");
-            setVisible(false);
+            setDismissed(true);
           }}
         >
           {t("ஏற்கவும்", "Accept Analytics")}

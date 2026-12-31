@@ -16,18 +16,18 @@ import { formatDate } from "@/lib/utils";
 function DynamicArticleReader() {
   const params = useSearchParams();
   const slug = params.get("slug") || "what-is-nattu-sakkarai";
+  return <ArticleContent key={slug} slug={slug} />;
+}
+
+function ArticleContent({ slug }: { slug: string }) {
   const [post, setPost] = useState<BlogPost | null>(
     () => FALLBACK_BLOG_POSTS.find((p) => p.slug === slug) || null
   );
   const [loading, setLoading] = useState(!post && Boolean(SITE_CONFIG.apiBaseUrl));
 
   useEffect(() => {
-    if (!SITE_CONFIG.apiBaseUrl) {
-      setLoading(false);
-      return;
-    }
+    if (!SITE_CONFIG.apiBaseUrl) return;
     let cancelled = false;
-    setLoading(true);
     fetch(`${SITE_CONFIG.apiBaseUrl}/api/blog/${encodeURIComponent(slug)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { ok?: boolean; post?: BlogPost } | null) => {

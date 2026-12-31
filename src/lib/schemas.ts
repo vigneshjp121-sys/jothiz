@@ -60,7 +60,7 @@ export type EnquiryFormValues = z.input<typeof enquirySchema>;
 export const newsletterSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
   consent: z.literal(true, {
-    errorMap: () => ({ message: "Consent is required to receive seasonal updates." })
+    error: () => ({ message: "Consent is required to receive seasonal updates." })
   }),
   company: z.string().optional()
 });

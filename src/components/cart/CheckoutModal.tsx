@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { checkoutSchema, type CheckoutFormValues } from "@/lib/schemas";
@@ -46,7 +46,7 @@ export function CheckoutModal() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     reset,
     formState: { errors, isSubmitting }
   } = useForm<CheckoutFormValues>({
@@ -65,39 +65,50 @@ export function CheckoutModal() {
     }
   });
 
-  const watchedPin = watch("pincode");
-  const watchedZone = watch("deliveryZoneCode");
+  const watchedPin = useWatch({ control, name: "pincode" });
+  const watchedZone = useWatch({ control, name: "deliveryZoneCode" });
   const selectedZone = deliveryZones.find((z) => z.zone_code === watchedZone) || eligibleZones[0];
 
-  const [serverQuote, setServerQuote] = useState<{
+  const quoteZoneCode = eligibleZones.some((z) => z.zone_code === watchedZone)
+    ? watchedZone
+    : defaultZoneCode;
+  const quoteBody = checkoutOpen && SITE_CONFIG.apiBaseUrl && cart.length > 0
+    ? JSON.stringify({
+        deliveryZoneCode: quoteZoneCode,
+        items: cart.map((i) => ({ variantId: i.variantId, quantity: i.qty }))
+      })
+    : null;
+  const quoteKey = quoteBody === null
+    ? null
+    : JSON.stringify([checkoutIdempotencyKey, quoteBody]);
+
+  type ServerQuote = {
     appliedRate: number;
     discount: number;
     subtotal: number;
     deliveryFee: number;
     total: number;
+  };
+  const [quoteResult, setQuoteResult] = useState<{
+    key: string;
+    quote: ServerQuote | null;
   } | null>(null);
-  const [quoteLoading, setQuoteLoading] = useState(false);
+  const serverQuote = quoteKey !== null && quoteResult?.key === quoteKey
+    ? quoteResult.quote
+    : null;
+  const quoteLoading = quoteKey !== null && quoteResult?.key !== quoteKey;
 
-  // Live server-verified quote preview (debounced + abortable)
+  // Live server-verified quote preview (debounced + abortable).
+  // A quote is displayed only for the current cart, delivery zone and checkout session.
   useEffect(() => {
-    if (!checkoutOpen || !SITE_CONFIG.apiBaseUrl || cart.length === 0) {
-      setServerQuote(null);
-      return;
-    }
-    const zoneCode = eligibleZones.some((z) => z.zone_code === watchedZone)
-      ? watchedZone
-      : defaultZoneCode;
+    if (quoteKey === null || quoteBody === null) return;
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
-      setQuoteLoading(true);
       fetch(`${SITE_CONFIG.apiBaseUrl}/api/cart/quote`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: ctrl.signal,
-        body: JSON.stringify({
-          deliveryZoneCode: zoneCode,
-          items: cart.map((i) => ({ variantId: i.variantId, quantity: i.qty }))
-        })
+        body: quoteBody
       })
         .then((r) => (r.ok ? r.json() : null))
         .then(
@@ -113,22 +124,21 @@ export function CheckoutModal() {
               };
             } | null
           ) => {
-            if (data?.ok && data.quote) {
-              setServerQuote({
-                appliedRate: data.quote.applied_rate_per_kg_inr,
-                discount: data.quote.discount_inr,
-                subtotal: data.quote.subtotal_inr,
-                deliveryFee: data.quote.delivery_fee_inr,
-                total: data.quote.total_inr
-              });
-            }
+            if (ctrl.signal.aborted) return;
+            const quote = data?.ok && data.quote
+              ? {
+                  appliedRate: data.quote.applied_rate_per_kg_inr,
+                  discount: data.quote.discount_inr,
+                  subtotal: data.quote.subtotal_inr,
+                  deliveryFee: data.quote.delivery_fee_inr,
+                  total: data.quote.total_inr
+                }
+              : null;
+            setQuoteResult({ key: quoteKey, quote });
           }
         )
         .catch(() => {
-          // keep client preview on abort or network issue
-        })
-        .finally(() => {
-          if (!ctrl.signal.aborted) setQuoteLoading(false);
+          if (!ctrl.signal.aborted) setQuoteResult({ key: quoteKey, quote: null });
         });
     }, 220);
 
@@ -136,7 +146,7 @@ export function CheckoutModal() {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [cart, checkoutOpen, defaultZoneCode, eligibleZones, watchedZone]);
+  }, [quoteBody, quoteKey]);
 
   function checkPin() {
     const pin = (watchedPin || "").replace(/\D/g, "");
@@ -362,7 +372,7 @@ export function CheckoutModal() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
+      <form onSubmit={(event) => { void handleSubmit(onSubmit)(event); }} className="space-y-3.5" noValidate>
         <input type="text" tabIndex={-1} autoComplete="off" className="hidden" {...register("company")} />
 
         <div className="grid sm:grid-cols-2 gap-3.5">

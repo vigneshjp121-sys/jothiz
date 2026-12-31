@@ -183,7 +183,7 @@ export function EnquiryForm({
 
   return (
     <form
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={(event) => { void handleSubmit(onSubmit)(event); }}
       onFocus={loadRecaptchaLazy}
       className="space-y-4"
       noValidate

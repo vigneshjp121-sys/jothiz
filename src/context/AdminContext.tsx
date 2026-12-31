@@ -149,29 +149,45 @@ function AdminLoginCard({ onSuccess }: { onSuccess: (u: AdminUser) => void }) {
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [user, setUser] = useState<AdminUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(SITE_CONFIG.apiBaseUrl));
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const refreshUser = useCallback(async () => {
-    if (!SITE_CONFIG.apiBaseUrl) {
-      setLoading(false);
-      return;
-    }
+  const readSessionUser = useCallback(async (): Promise<AdminUser | null> => {
+    if (!SITE_CONFIG.apiBaseUrl) return null;
+
     try {
       const data = await apiRequest<{ ok: boolean; user: AdminUser }>("/api/admin/me", {
         includeCredentials: true
       });
-      setUser(data.user);
+
+      return data.user;
     } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
+      return null;
     }
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    const currentUser = await readSessionUser();
+    setUser(currentUser);
+    setLoading(false);
+  }, [readSessionUser]);
+
   useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
+    if (!SITE_CONFIG.apiBaseUrl) return;
+
+    let cancelled = false;
+
+    void readSessionUser().then((currentUser) => {
+      if (!cancelled) {
+        setUser(currentUser);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [readSessionUser]);
 
   const logout = useCallback(async () => {
     try {
