@@ -8,7 +8,7 @@ import { buildBreadcrumbSchema, buildProductAggregateSchema } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Country Sugar Wholesale Tamil Nadu | B2B Supply (Erode)",
   description:
-    "Wholesale Kavundapadi Country Sugar (Nattu Sakkarai) for tea shops, bakeries, sweet shops, hotels, and grocery stores. 10 kg (₹70/kg), 30 kg (₹65/kg), 50 kg (₹63/kg), 100 kg (₹62/kg).",
+    "Wholesale Kavundapadi Country Sugar (Nattu Sakkarai) for tea shops, bakeries, sweet shops, hotels, and distributors. 10 kg (₹70/kg), 30 kg (₹65/kg), 50 kg (₹63/kg), 100 kg (₹62/kg), and ton+ (1,000 kg+) bulk supply on custom quote.",
   alternates: { canonical: `${SITE_CONFIG.domain}/wholesale` }
 };
 

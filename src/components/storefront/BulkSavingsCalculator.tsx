@@ -9,16 +9,18 @@ import { formatInr, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
-const PRESETS = [5, 10, 20, 30, 50, 100, 200];
+const PRESETS = [5, 10, 20, 30, 50, 100, 200, 1000];
 
 function recommendPack(weightKg: number): { variantId: number; qty: number; labelEn: string; labelTa: string } {
   if (weightKg >= 100) {
     const qty = Math.max(1, Math.round(weightKg / 100));
+    const totalKg = qty * 100;
+    const tonNote = totalKg >= 1000 ? ` (${(totalKg / 1000).toFixed(totalKg % 1000 === 0 ? 0 : 1)} ton)` : "";
     return {
       variantId: 10,
       qty,
-      labelEn: `${qty} × 100 kg Mega Pack (${qty * 100} kg)`,
-      labelTa: `${qty} × 100 kg மெகா பேக் (${qty * 100} kg)`
+      labelEn: `${qty} × 100 kg Mega Pack (${totalKg} kg${tonNote})`,
+      labelTa: `${qty} × 100 kg மெகா பேக் (${totalKg} kg${tonNote})`
     };
   }
   if (weightKg >= 50) {
@@ -56,17 +58,21 @@ export function BulkSavingsCalculator() {
     const savingsPct = baseTotal > 0 ? Math.round((savings / baseTotal) * 100) : 0;
 
     const dispatchTa =
-      weightKg >= 30
-        ? "லாரி பார்சல் (VRL / ABT / ARC / Kranti) அல்லது நேரடி கொள்முதல்"
-        : weightKg <= 20
-          ? "இந்தியா போஸ்ட் பார்சல் (5–20 kg) அல்லது 10 km நேரடி டெலிவரி"
-          : "லாரி பார்சல் / 10 km நேரடி டெலிவரி (கட்டணம் தனி)";
+      weightKg >= 1000
+        ? "நேரடி லோடு / லாரி பார்சல் (VRL / ABT / ARC / Kranti) — டன்+ சிறப்பு விலை WhatsApp-ல்"
+        : weightKg >= 30
+          ? "லாரி பார்சல் (VRL / ABT / ARC / Kranti) அல்லது நேரடி கொள்முதல்"
+          : weightKg <= 20
+            ? "இந்தியா போஸ்ட் பார்சல் (5–20 kg) அல்லது 10 km நேரடி டெலிவரி"
+            : "லாரி பார்சல் / 10 km நேரடி டெலிவரி (கட்டணம் தனி)";
     const dispatchEn =
-      weightKg >= 30
-        ? "Lorry Parcel LR (VRL / ABT / ARC / Kranti) or Direct Pick-up"
-        : weightKg <= 20
-          ? "India Post Parcel (5–20 kg) or Local 10 km Delivery (fee extra)"
-          : "Local 10 km Delivery (fee extra) or Direct Farm Pick-up";
+      weightKg >= 1000
+        ? "Dedicated Lorry / Load or Lorry Parcel LR — request custom ton+ rate on WhatsApp"
+        : weightKg >= 30
+          ? "Lorry Parcel LR (VRL / ABT / ARC / Kranti) or Direct Pick-up"
+          : weightKg <= 20
+            ? "India Post Parcel (5–20 kg) or Local 10 km Delivery (fee extra)"
+            : "Local 10 km Delivery (fee extra) or Direct Farm Pick-up";
 
     return {
       tierName: tier?.tier_name || "Retail 5–9 kg",
@@ -82,7 +88,10 @@ export function BulkSavingsCalculator() {
     };
   }, [pricingTiers, weightKg]);
 
-  const waMessage = `Hello JOTHIZ, I checked the price calculator for ${weightKg} kg Kavundapadi Country Sugar (est. ₹${calc.rate}/kg = ${formatInr(calc.total)}). Please share current stock & dispatch details.`;
+  const waMessage =
+    weightKg >= 1000
+      ? `Hello JOTHIZ, I need a custom bulk quote for ${weightKg} kg (${(weightKg / 1000).toFixed(weightKg % 1000 === 0 ? 0 : 1)} ton) Kavundapadi Country Sugar. Please share ton+ pricing & dispatch details.`
+      : `Hello JOTHIZ, I checked the price calculator for ${weightKg} kg Kavundapadi Country Sugar (est. ₹${calc.rate}/kg = ${formatInr(calc.total)}). Please share current stock & dispatch details.`;
 
   return (
     <section className="py-12 sm:py-16">
@@ -120,17 +129,21 @@ export function BulkSavingsCalculator() {
                   <input
                     type="number"
                     min={5}
-                    max={500}
+                    max={10000}
                     step={1}
                     value={weightKg}
                     onChange={(e) => {
                       const v = parseInt(e.target.value, 10);
-                      if (!Number.isNaN(v)) setWeightKg(Math.min(500, Math.max(5, v)));
+                      if (!Number.isNaN(v)) setWeightKg(Math.min(10000, Math.max(5, v)));
                     }}
                     aria-label="Enter weight in kg"
-                    className="w-20 rounded-lg border border-brand-border px-2.5 py-1 text-right text-lg font-bold text-brand-green focus:border-brand-green focus:outline-none focus:ring-2 focus:ring-brand-gold/40"
+                    className="w-24 rounded-lg border border-brand-border px-2.5 py-1 text-right text-lg font-bold text-brand-green focus:border-brand-green focus:outline-none focus:ring-2 focus:ring-brand-gold/40"
                   />
-                  <span className="text-sm font-semibold text-brand-muted">kg</span>
+                  <span className="text-sm font-semibold text-brand-muted">
+                    {weightKg >= 1000
+                      ? `kg (${(weightKg / 1000).toFixed(weightKg % 1000 === 0 ? 0 : 2)} ton)`
+                      : "kg"}
+                  </span>
                 </div>
               </div>
 
@@ -138,9 +151,9 @@ export function BulkSavingsCalculator() {
                 id="bulk-weight-slider"
                 type="range"
                 min={5}
-                max={300}
-                step={1}
-                value={Math.min(300, weightKg)}
+                max={1000}
+                step={5}
+                value={Math.min(1000, weightKg)}
                 onChange={(e) => setWeightKg(Number(e.target.value))}
                 className="w-full h-2.5 rounded-lg appearance-none cursor-pointer bg-brand-cream-alt accent-[#254B32]"
               />
@@ -158,7 +171,7 @@ export function BulkSavingsCalculator() {
                         : "bg-brand-cream text-brand-brown border-brand-border hover:bg-brand-gold-soft"
                     )}
                   >
-                    {p} kg
+                    {p === 1000 ? "1 Ton" : `${p} kg`}
                   </button>
                 ))}
               </div>
@@ -208,7 +221,12 @@ export function BulkSavingsCalculator() {
                   <span>{formatInr(calc.total)}</span>
                 </div>
                 <p className="text-[11px] text-brand-muted pt-1">
-                  {t("*டெலிவரி / LR வாடகை தனி.", "*Excludes actual delivery/LR freight charges.")}
+                  {weightKg >= 1000
+                    ? t(
+                        "*1 டன்+ ஆர்டர்களுக்கு இது ₹62/kg அடிப்படை மதிப்பீடு மட்டுமே; சிறப்பு டன்+ விலைக்கு WhatsApp-ல் தொடர்பு கொள்ளவும்.",
+                        "*Shown at ₹62/kg slab baseline; contact us on WhatsApp for custom ton+ bulk rates. Freight excluded."
+                      )
+                    : t("*டெலிவரி / LR வாடகை தனி.", "*Excludes actual delivery/LR freight charges.")}
                 </p>
               </div>
 

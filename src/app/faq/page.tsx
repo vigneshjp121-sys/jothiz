@@ -21,9 +21,9 @@ const FAQS: BilingualFaqItem[] = [
   },
   {
     q: "How do the wholesale pricing tiers work?",
-    a: "Pricing decreases automatically based on total cart weight: 5–9 kg at ₹75/kg, 10–29 kg at ₹70/kg, 30–49 kg at ₹65/kg, 50–99 kg at ₹63/kg, and 100 kg+ at ₹62/kg.",
+    a: "Pricing decreases automatically based on total cart weight: 5–9 kg at ₹75/kg, 10–29 kg at ₹70/kg, 30–49 kg at ₹65/kg, 50–99 kg at ₹63/kg, and 100 kg+ at ₹62/kg. For 1 ton+ (1,000 kg+) bulk orders, contact us on WhatsApp for a custom quote.",
     qTa: "மொத்த விலை அடுக்குகள் எவ்வாறு கணக்கிடப்படுகின்றன?",
-    aTa: "கூடையில் உள்ள மொத்த எடைக்கேற்ப விலை தானாக குறையும்: 5–9 kg ₹75/kg, 10–29 kg ₹70/kg, 30–49 kg ₹65/kg, 50–99 kg ₹63/kg, 100 kg+ ₹62/kg."
+    aTa: "கூடையில் உள்ள மொத்த எடைக்கேற்ப விலை தானாக குறையும்: 5–9 kg ₹75/kg, 10–29 kg ₹70/kg, 30–49 kg ₹65/kg, 50–99 kg ₹63/kg, 100 kg+ ₹62/kg. 1 டன்+ (1,000 kg+) ஆர்டர்களுக்கு சிறப்பு விலைக்கு WhatsApp-ல் தொடர்பு கொள்ளவும்."
   },
   {
     q: "Is delivery free?",

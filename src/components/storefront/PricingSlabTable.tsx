@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
+import { MessageCircle } from "lucide-react";
 import { useStorefront } from "@/context/StorefrontContext";
+import { buildWhatsAppUrl } from "@/lib/config";
 import { formatInr } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -56,6 +58,28 @@ export function PricingSlabTable() {
               </tr>
             );
           })}
+          <tr className="bg-brand-gold-soft/25 hover:bg-brand-gold-soft/40 transition-colors">
+            <td className="px-4 py-3.5 font-semibold text-brand-green">
+              {t("1 டன்+ / 1,000 kg+ (பெரும் மொத்தம்)", "1 Ton+ / 1,000 kg+ (Bulk Load)")}
+            </td>
+            <td className="px-4 py-3.5 text-right font-bold text-brand-brown">
+              {t("சிறப்பு விலை", "Custom Quote")}
+            </td>
+            <td className="px-4 py-3.5 text-right text-brand-muted hidden sm:table-cell">
+              {t("நேரடி லோடு / லாரி பார்சல்", "Dedicated lorry / full-load")}
+            </td>
+            <td className="px-4 py-3.5 text-right">
+              <a
+                href={buildWhatsAppUrl("Hello JOTHIZ, I need a quote for 1+ ton (1,000 kg+) Kavundapadi Country Sugar.")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-whatsapp px-3 text-xs font-semibold text-white hover:bg-[#146c43] transition-colors"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                {t("விலை கேட்க", "Quote")}
+              </a>
+            </td>
+          </tr>
         </tbody>
       </table>
       <p className="text-xs text-brand-muted px-4 py-2.5 bg-brand-cream border-t border-brand-border">

@@ -31,8 +31,8 @@ export function SiteFooter() {
           </div>
           <p className="text-sm leading-relaxed text-brand-cream/75">
             {t(
-              "கவுந்தப்பாடி, ஈரோடு மாவட்டத்திலிருந்து சில்லறை (5–9 kg) மற்றும் மொத்த (10–100 kg+) பாரம்பரிய நாட்டுச் சர்க்கரை சப்ளை.",
-              "Direct retail (5–9 kg) and wholesale (10–100 kg+) supply of traditional Kavundapadi country sugar from Erode, Tamil Nadu."
+              "கவுந்தப்பாடி, ஈரோடு மாவட்டத்திலிருந்து சில்லறை (5–9 kg), மொத்தம் (10–100 kg) மற்றும் டன்+ (1,000 kg+) பாரம்பரிய நாட்டுச் சர்க்கரை சப்ளை.",
+              "Direct retail (5–9 kg), wholesale (10–100 kg), and ton+ (1,000 kg+) bulk supply of traditional Kavundapadi country sugar from Erode, Tamil Nadu."
             )}
           </p>
         </div>

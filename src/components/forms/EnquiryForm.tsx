@@ -237,7 +237,7 @@ export function EnquiryForm({
           <Label htmlFor={`enq-type-${defaultType}`}>{t("விசாரணை வகை", "Enquiry Type")}</Label>
           <Select id={`enq-type-${defaultType}`} {...register("inquiryType")}>
             <option value="general">{t("பொது விசாரணை", "General Enquiry")}</option>
-            <option value="wholesale">{t("மொத்த கொள்முதல் (10–100+ kg)", "Wholesale / Bulk Supply")}</option>
+            <option value="wholesale">{t("மொத்த கொள்முதல் (10 kg – டன்+)", "Wholesale / Bulk Supply (10 kg – Ton+)")}</option>
             <option value="sample">{t("சோதனை பேக் (5 kg)", "Trial Pack (5 kg)")}</option>
             <option value="callback">{t("தொலைபேசி அழைப்பு தேவை", "Request a Callback")}</option>
           </Select>

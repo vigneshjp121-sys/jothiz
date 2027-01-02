@@ -8,7 +8,7 @@ import { buildOrganizationSchema, buildProductAggregateSchema } from "@/lib/seo"
 export const metadata: Metadata = {
   title: "JOTHIZ | Kavundapadi Country Sugar (நாட்டுச் சர்க்கரை) — Retail & Wholesale",
   description:
-    "Buy Kavundapadi Country Sugar (Nattu Sakkarai) directly from JOTHIZ, Erode. Retail 1 kg pouches (min 5 kg at ₹75/kg) and wholesale 10 kg, 20 kg, 30 kg, 50 kg & 100 kg sacks (₹62–₹75/kg).",
+    "Buy Kavundapadi Country Sugar (Nattu Sakkarai) directly from JOTHIZ, Erode. Retail 1 kg pouches (min 5 kg at ₹75/kg), wholesale 10–100 kg sacks (₹62–₹70/kg), and ton+ (1,000 kg+) bulk supply.",
   alternates: { canonical: `${SITE_CONFIG.domain}/` }
 };
 

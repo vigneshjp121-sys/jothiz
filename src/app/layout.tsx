@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s | JOTHIZ"
   },
   description:
-    "Buy Kavundapadi Country Sugar (Nattu Sakkarai) directly from JOTHIZ, Erode. Retail 1 kg pouches (min 5 kg at ₹75/kg) and wholesale 10 kg, 20 kg, 30 kg, 50 kg & 100 kg sacks (₹62–₹75/kg).",
+    "Buy Kavundapadi Country Sugar (Nattu Sakkarai) directly from JOTHIZ, Erode. Retail 1 kg pouches (min 5 kg at ₹75/kg), wholesale 10–100 kg sacks (₹62–₹70/kg), and ton+ (1,000 kg+) bulk supply.",
   authors: [{ name: "JOTHIZ" }],
   openGraph: {
     type: "website",
@@ -38,12 +38,15 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: "/jothiz_logo.png"
+  },
+  other: {
+    google: "notranslate"
   }
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ta">
+    <html lang="ta" translate="no" className="notranslate">
       <body className="min-h-screen antialiased bg-brand-cream text-brand-text">
         <AppProviders>{children}</AppProviders>
       </body>

@@ -42,8 +42,8 @@ export function HomeView() {
             </h1>
             <p className="text-sm sm:text-base text-brand-cream/85 max-w-xl leading-relaxed">
               {t(
-                "குடும்ப உபயோக 1 kg பவுச் (குறைந்தபட்சம் 5 kg • ₹75/kg) முதல் டீக்கடை, பேக்கரி மற்றும் விநியோகஸ்தர்களுக்கான 100 kg மூட்டை (₹62/kg) வரை நேரடி சப்ளை.",
-                "Sealed 1 kg retail pouches (min 5 kg at ₹75/kg) and 10 kg, 20 kg, 30 kg, 50 kg & 100 kg wholesale sacks (down to ₹62/kg) supplied directly from Kavindapadi, Erode."
+                "குடும்ப உபயோக 1 kg பவுச் (குறைந்தபட்சம் 5 kg • ₹75/kg) முதல் டீக்கடை, பேக்கரி மற்றும் விநியோகஸ்தர்களுக்கான 100 kg மூட்டை (₹62/kg) மற்றும் டன்+ (1,000 kg+) மொத்த சப்ளை வரை நேரடி விற்பனை.",
+                "Sealed 1 kg retail pouches (min 5 kg at ₹75/kg), 10–100 kg wholesale sacks (down to ₹62/kg), and ton+ (1,000 kg+) bulk supply directly from Kavindapadi, Erode."
               )}
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
@@ -99,8 +99,8 @@ export function HomeView() {
               icon: Package,
               ta: "சில்லறை & மொத்த பேக்",
               en: "Retail & Bulk Packs",
-              descTa: "5 kg பவுச் முதல் 100 kg மூட்டை வரை.",
-              descEn: "5 kg pouches up to 100 kg sacks."
+              descTa: "5 kg பவுச் முதல் 100 kg மூட்டை & டன்+ மொத்த ஆர்டர் வரை.",
+              descEn: "5 kg pouches, 100 kg sacks & ton+ bulk orders."
             },
             {
               icon: Scale,
@@ -177,7 +177,7 @@ export function HomeView() {
           </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
-              { step: "01", ta: "பேக்கைத் தேர்ந்தெடுக்கவும்", en: "Choose Pack Size", dTa: "5 kg முதல் 100 kg வரை தேவையான பேக்கை கூடையில் சேர்க்கவும்.", dEn: "Add 5 kg pouches up to 100 kg sacks to your cart." },
+              { step: "01", ta: "பேக்கைத் தேர்ந்தெடுக்கவும்", en: "Choose Pack Size", dTa: "5 kg முதல் 100 kg வரை கூடையில் சேர்க்கவும்; டன்+ ஆர்டருக்கு WhatsApp-ல் கேட்கவும்.", dEn: "Add 5 kg–100 kg packs to cart, or enquire on WhatsApp for ton+ supply." },
               { step: "02", ta: "ஆர்டரை உறுதிப்படுத்தவும்", en: "Place Order Online", dTa: "முகவரி, பின்கோடு மற்றும் டெலிவரி முறையை உள்ளிடவும்.", dEn: "Submit your address, PIN code, and delivery mode." },
               { step: "03", ta: "எடை வீடியோ & கட்டணம்", en: "Weighing & Confirmation", dTa: "WhatsApp-ல் எடை வீடியோ & டெலிவரி கட்டணத்தை உறுதி செய்க.", dEn: "Receive weighing video and confirm LR/postal charges on WhatsApp." },
               { step: "04", ta: "வேகமான அனுப்புகை", en: "Dispatch & Track", dTa: "அனுப்பியபின் ஆர்டர் எண் & LR ரசீது மூலம் கண்காணிக்கலாம்.", dEn: "Track status online with your Order ID and mobile number." }
@@ -211,8 +211,8 @@ export function HomeView() {
               </h2>
               <p className="text-sm text-brand-cream/85 mt-2 leading-relaxed">
                 {t(
-                  "10 kg (₹70/kg), 30 kg (₹65/kg), 50 kg (₹63/kg), 100 kg (₹62/kg) என தமிழ்நாடு முழுவதும் லாரி பார்சல் வசதி.",
-                  "10 kg (₹70/kg), 30 kg (₹65/kg), 50 kg (₹63/kg), and 100 kg (₹62/kg) with lorry parcel dispatch across Tamil Nadu."
+                  "10 kg (₹70/kg), 30 kg (₹65/kg), 50 kg (₹63/kg), 100 kg (₹62/kg) மற்றும் டன்+ (1,000 kg+) மொத்த சப்ளைக்கு தமிழ்நாடு முழுவதும் லாரி பார்சல் வசதி.",
+                  "10 kg (₹70/kg), 30 kg (₹65/kg), 50 kg (₹63/kg), 100 kg (₹62/kg), and ton+ (1,000 kg+) bulk supply with lorry parcel dispatch across Tamil Nadu."
                 )}
               </p>
             </div>
